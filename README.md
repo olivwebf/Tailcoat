@@ -42,7 +42,7 @@ enable it in the config.
 | **Alerts** and **Timeline** | Rules for disks, memory, CPU, services, containers, jobs and more, and a record of what happened and when. |
 | **Notifications** | Optional. A phone or browser on the tailnet can ask to be told when an alert fires or resolves, by ordinary browser notifications: no account, no other app, and the message is encrypted for that browser. Off until you turn on `[notifications]`. |
 | **Jobs** and **Checks** | systemd timers, cron entries, scheduled jobs that report their result, and health checks of local URLs, ports and TLS certificates. |
-| **Updates**, **Security**, **Hardware**, **Processes** | Pending package updates (apt), logins and listening ports, temperatures and disk health, and the heaviest processes. |
+| **Updates**, **Security**, **Hardware**, **Processes** | Pending package updates (apt), logins and listening ports, temperatures, disk health and the state of RAID arrays and ZFS or Btrfs pools, and the heaviest processes. |
 | **Other servers** | Links to the other machines where you run Tailcoat, under the server's name. Each server still serves only itself. |
 | **Settings** | Light or dark. If you allow it with `[page_edits]`: turn sections on and off and add alert rules, logs and (with a password) actions from the page. |
 

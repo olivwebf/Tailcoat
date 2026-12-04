@@ -47,6 +47,10 @@ type HardwareState struct {
 	DisksKnown bool
 	// FailingDisks names the disks that report themselves failing.
 	FailingDisks []string
+	// UnhealthyArrays names the RAID arrays and storage pools that are
+	// degraded or failed. Reading them cannot fail: a machine with none
+	// has an empty list.
+	UnhealthyArrays []string
 	// Hottest is the highest temperature any sensor reports, and
 	// TemperatureKnown whether there is a sensor to report one.
 	Hottest          float64
@@ -115,6 +119,8 @@ func evaluate(rule config.Alert, r Reading) result {
 			return result{}
 		}
 		return result{ok: true, active: len(r.Hardware.FailingDisks) > 0, subject: strings.Join(r.Hardware.FailingDisks, ", ")}
+	case config.AlertStorage:
+		return result{ok: true, active: len(r.Hardware.UnhealthyArrays) > 0, subject: strings.Join(r.Hardware.UnhealthyArrays, ", ")}
 	case config.AlertTemperature:
 		if !r.Hardware.TemperatureKnown || rule.Above == nil || math.IsNaN(r.Hardware.Hottest) {
 			return result{}

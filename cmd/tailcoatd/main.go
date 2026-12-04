@@ -373,8 +373,9 @@ func run(cfg config.Config, opts options, log *slog.Logger) error {
 			Log: log,
 		}
 		sensors := hardware.NewSensorReader()
-		src.Hardware = &api.HardwareSource{Sensors: sensors, Disks: poller}
-		hardwareStates = &hardwareSource{sensors: sensors, disks: poller}
+		arrays := hardware.NewArrayReader()
+		src.Hardware = &api.HardwareSource{Sensors: sensors, Disks: poller, Arrays: arrays}
+		hardwareStates = &hardwareSource{sensors: sensors, disks: poller, arrays: arrays}
 		go poller.Run(ctx)
 	}
 	// Pending package updates, worked out in the background.
@@ -578,11 +579,13 @@ func (c checkStates) CheckStates() map[string]alerts.CheckState {
 type hardwareSource struct {
 	sensors *hardware.SensorReader
 	disks   *hardware.DiskPoller
+	arrays  *hardware.ArrayReader
 }
 
 func (h *hardwareSource) HardwareState() alerts.HardwareState {
 	var st alerts.HardwareState
 	st.FailingDisks, st.DisksKnown = h.disks.Failing()
+	st.UnhealthyArrays = h.arrays.Unhealthy()
 	st.Hottest, st.TemperatureKnown = h.sensors.Hottest()
 	return st
 }

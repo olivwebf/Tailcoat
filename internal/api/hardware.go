@@ -22,6 +22,8 @@ type HardwareSource struct {
 	// ListDisks lists the disks without their health, for when there is
 	// no reading. Nil means hardware.ListDisks on this machine.
 	ListDisks func() ([]hardware.Disk, bool)
+	// Arrays reads the RAID arrays and storage pools. It may be nil.
+	Arrays interface{ Current() []hardware.Array }
 }
 
 // Hardware is the body of GET /v1/hardware.
@@ -35,6 +37,9 @@ type Hardware struct {
 	// reading has not finished. Every disk's health is then "unknown".
 	HealthKnown     bool       `json:"health_known"`
 	HealthCheckedAt *time.Time `json:"health_checked_at,omitempty"`
+	// Arrays are the software RAID arrays, ZFS pools and Btrfs
+	// filesystems on several devices. Empty on a machine with none.
+	Arrays []hardware.Array `json:"arrays"`
 }
 
 // registerHardware adds the hardware view to mux. It takes no input.
@@ -44,7 +49,10 @@ func registerHardware(mux *http.ServeMux, src *HardwareSource) {
 		list = func() ([]hardware.Disk, bool) { return hardware.ListDisks("/") }
 	}
 	mux.HandleFunc("GET /v1/hardware", func(w http.ResponseWriter, r *http.Request) {
-		out := Hardware{Sensors: src.Sensors.Current(), Disks: []hardware.Disk{}}
+		out := Hardware{Sensors: src.Sensors.Current(), Disks: []hardware.Disk{}, Arrays: []hardware.Array{}}
+		if src.Arrays != nil {
+			out.Arrays = src.Arrays.Current()
+		}
 		if src.Disks != nil {
 			if reading, ok := src.Disks.Current(); ok {
 				at := reading.CheckedAt.UTC()
