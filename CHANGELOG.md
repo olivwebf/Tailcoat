@@ -4,6 +4,16 @@ What changed in each release of Tailcoat, newest first. Versions follow
 [Semantic Versioning](https://semver.org/); until 1.0, a minor version may
 change the config file or the page's API.
 
+## Unreleased
+
+- Notifications. With `[notifications]` on in the config, a phone or browser
+  on the tailnet can ask, on the Settings page, to be notified when an alert
+  fires or resolves. They arrive as ordinary browser notifications through
+  the browser maker's push service, encrypted for that browser; there is no
+  account and no other app. Off by default: it is the one thing that makes
+  the agent connect to the internet for you.
+- The page has PNG icons, for a phone's Home Screen and for notifications.
+
 ## 0.1.0 - 2026-12-04
 
 The first release.

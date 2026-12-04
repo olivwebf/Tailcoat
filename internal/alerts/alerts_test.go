@@ -493,3 +493,63 @@ func TestRemovedRuleStateIsDropped(t *testing.T) {
 		}
 	}
 }
+
+// Whoever sends notifications is told of a rule firing and resolving, once
+// each, with what a person would want to read; and not again when the
+// agent restarts with the alert still firing.
+func TestNotifyIsToldOfEachChange(t *testing.T) {
+	path := filepath.Join(t.TempDir(), FileName)
+	sys := &fakeSystem{snap: snapshot()}
+	svc := &fakeServices{state: "active"}
+	now := t0
+	var got []Change
+	var e *Engine
+	newEngine := func() *Engine {
+		return &Engine{
+			Rules: []config.Alert{
+				{ID: "disk", Label: "A disk is nearly full", Kind: config.AlertDisk, Above: f(90)},
+				{ID: "web", Label: "Web is down", Kind: config.AlertService, Unit: "web.service"},
+			},
+			System: sys, Services: svc, Path: path, Log: quiet(), Now: func() time.Time { return now },
+			Notify: func(c Change) {
+				// It is called with nothing held: asking the engine a
+				// question from here must not hang.
+				_ = e.Current()
+				got = append(got, c)
+			},
+		}
+	}
+	e = newEngine()
+	check := func() { now = now.Add(15 * time.Second); e.Check(context.Background()) }
+
+	check()
+	if len(got) != 1 || !got[0].Fired || got[0].Rule.ID != "disk" || !got[0].HasValue || got[0].Value != 93 || got[0].Subject != "/data" || !got[0].At.Equal(now) {
+		t.Fatalf("a full disk: %+v", got)
+	}
+	check()
+	check()
+	if len(got) != 1 {
+		t.Fatalf("told %d times of one alert that is still firing", len(got))
+	}
+	svc.state = "failed"
+	check()
+	if len(got) != 2 || !got[1].Fired || got[1].Rule.ID != "web" || got[1].HasValue || got[1].Subject != "web.service" {
+		t.Fatalf("a failed service: %+v", got)
+	}
+
+	// The agent restarts with both firing: nothing new to say.
+	e.save()
+	e = newEngine()
+	check()
+	if len(got) != 2 {
+		t.Fatalf("told again after a restart: %+v", got[2:])
+	}
+
+	svc.state = "active"
+	for i := 0; i < 5; i++ {
+		check()
+	}
+	if len(got) != 3 || got[2].Fired || got[2].Rule.ID != "web" {
+		t.Fatalf("a service back up: %+v", got)
+	}
+}

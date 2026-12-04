@@ -73,6 +73,8 @@ type Sources struct {
 	Processes ProcessSource
 	// Settings is nil unless the config lets the page change settings.
 	Settings *Settings
+	// Push is nil unless the config lets browsers ask for notifications.
+	Push *Push
 }
 
 // Info is the body of GET /v1/info.
@@ -173,6 +175,11 @@ func NewHandler(src Sources, log *slog.Logger) http.Handler {
 	if src.Settings != nil && src.Settings.Runner != nil {
 		capabilities = append(capabilities, "settings")
 		registerSettings(mux, src.Settings, log)
+	}
+
+	if src.Push != nil && src.Push.Store != nil && src.Push.Sender != nil {
+		capabilities = append(capabilities, "push")
+		registerPush(mux, src.Push, log)
 	}
 
 	mux.HandleFunc("GET /v1/info", func(w http.ResponseWriter, r *http.Request) {

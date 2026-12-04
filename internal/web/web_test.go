@@ -29,13 +29,22 @@ func TestHandler(t *testing.T) {
 	if page.Code != 200 || !strings.HasPrefix(page.Header().Get("Content-Type"), "text/html") {
 		t.Fatalf("/: %d %s", page.Code, page.Header().Get("Content-Type"))
 	}
-	for _, name := range []string{"app.js", "theme.js", "app.css", "icon.svg", "manifest.webmanifest"} {
+	for _, name := range []string{"app.js", "theme.js", "app.css", "icon.svg", "icon-192.png", "icon-512.png", "badge.png", "manifest.webmanifest"} {
 		if w := get("GET", "/static/"+name); w.Code != 200 || w.Header().Get("ETag") == "" {
 			t.Errorf("%s: %d", name, w.Code)
 		}
 	}
 	if ct := get("GET", "/static/app.js").Header().Get("Content-Type"); !strings.HasPrefix(ct, "text/javascript") {
 		t.Errorf("app.js is served as %q", ct)
+	}
+	if ct := get("GET", "/static/icon-192.png").Header().Get("Content-Type"); ct != "image/png" {
+		t.Errorf("an icon is served as %q", ct)
+	}
+	// The service worker is served from the top, so that it can act for
+	// the whole page, and as a script.
+	if w := get("GET", "/sw.js"); w.Code != 200 || !strings.HasPrefix(w.Header().Get("Content-Type"), "text/javascript") ||
+		w.Header().Get("Cache-Control") != "no-cache" || w.Header().Get("Content-Security-Policy") != policy {
+		t.Errorf("/sw.js: %d %v", w.Code, w.Header())
 	}
 	etag := get("GET", "/static/app.js").Header().Get("ETag")
 	if w := get("GET", "/static/app.js", "If-None-Match", etag); w.Code != http.StatusNotModified || w.Body.Len() != 0 {
@@ -44,7 +53,7 @@ func TestHandler(t *testing.T) {
 
 	// Only what is there, by its own name.
 	for _, path := range []string{"/index.html", "/static/index.html", "/static/", "/static/../web.go", "/static/x.js",
-		"/web.go", "/favicon.ico", "/static/app.js/", "/.git/config"} {
+		"/web.go", "/favicon.ico", "/static/app.js/", "/.git/config", "/static/sw.js", "/sw.js/", "/app.js"} {
 		if w := get("GET", path); w.Code != 404 && w.Code != 301 && w.Code != 307 {
 			t.Errorf("%s: %d", path, w.Code)
 		}

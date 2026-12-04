@@ -6,11 +6,11 @@ import (
 	"github.com/evanw/esbuild/pkg/api"
 )
 
-// The page is one script. A syntax error anywhere in it stops all of it,
+// The page is one script, with two small ones beside it. A syntax error anywhere in it stops all of it,
 // and the page then shows nothing but "Loading…". Nothing else in the Go
 // tests reads the script, so it is parsed here.
 func TestThePagesScriptParses(t *testing.T) {
-	for _, name := range []string{"app.js", "theme.js"} {
+	for _, name := range []string{"app.js", "theme.js", "sw.js"} {
 		src, err := static.ReadFile("static/" + name)
 		if err != nil {
 			t.Fatal(err)

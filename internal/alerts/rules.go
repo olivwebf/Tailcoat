@@ -5,7 +5,8 @@
 // minute against the same readings the API serves. A rule whose condition
 // has held for as long as the rule asks is firing. The current state of
 // every rule is served to the page, and each change is recorded on the
-// timeline. Nothing is sent anywhere.
+// timeline. Nothing is sent anywhere, unless the config turns notifications
+// on: the engine then tells whoever sends them of each change.
 package alerts
 
 import (

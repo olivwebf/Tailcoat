@@ -34,6 +34,18 @@ What Tailcoat enforces regardless of who is asking:
 - **Privilege separation.** The network-facing agent is unprivileged and
   sandboxed. Only the helper runs as root; it has no network access, reads the
   config itself and does not trust the agent.
+- **Nothing is sent out unless you turn notifications on.** With
+  `[notifications]` on, a device on the tailnet can subscribe its browser,
+  and the agent then posts to that browser's push service when an alert
+  fires or resolves. A subscription names the address to post to, so the
+  agent accepts only addresses at the push services browsers use (Apple,
+  Google, Mozilla, Microsoft), over HTTPS on port 443, connects only to
+  public addresses whatever the name resolves to, and follows no redirect:
+  a subscription cannot be used to make the agent call this machine, your
+  network or your tailnet. Each message is encrypted for the one browser
+  (RFC 8291), so the push service learns that this server sent something
+  and when, not what. The page cannot turn this on; only the config file
+  can.
 - **Settings from the page are limited and off by default.** With
   `[page_edits]` on, the page can turn the optional sections (containers,
   timers, cron entries, updates, security, hardware, processes, Tailcoat's own
