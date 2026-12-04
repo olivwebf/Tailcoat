@@ -267,3 +267,19 @@ func quietStdLogger() *stdlog.Logger {
 func encodeCertPEM(der []byte) []byte {
 	return pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der})
 }
+
+// The other servers the page links to come from the config, as they are.
+func TestInfoListsOtherServers(t *testing.T) {
+	var info map[string]any
+	h := NewHandler(Sources{System: goodSystem()}, quietLogger())
+	json.Unmarshal(do(t, h, "GET", "/v1/info").Body.Bytes(), &info)
+	if _, ok := info["servers"]; ok {
+		t.Errorf("with none configured, info has servers: %v", info["servers"])
+	}
+	h = NewHandler(Sources{System: goodSystem(), Servers: []ServerLink{{Label: "nas", URL: "https://nas.example-name.ts.net:7443"}}}, quietLogger())
+	var got Info
+	json.Unmarshal(do(t, h, "GET", "/v1/info").Body.Bytes(), &got)
+	if len(got.Servers) != 1 || got.Servers[0].Label != "nas" || got.Servers[0].URL != "https://nas.example-name.ts.net:7443" {
+		t.Errorf("servers = %+v", got.Servers)
+	}
+}

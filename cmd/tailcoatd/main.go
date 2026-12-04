@@ -530,6 +530,9 @@ func run(cfg config.Config, opts options, log *slog.Logger) error {
 	if len(cfg.Access.Actions) > 0 {
 		src.MayRun = cfg.Access.MayAct
 	}
+	for _, s := range cfg.Servers {
+		src.Servers = append(src.Servers, api.ServerLink{Label: s.Label, URL: s.URL})
+	}
 	page := web.Handler(api.Limit(api.NewHandler(src, log)))
 	// The config may name the accounts that can open the page at all.
 	// Everyone else is turned away before anything is served, the page's

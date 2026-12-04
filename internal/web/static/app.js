@@ -14,8 +14,11 @@ const SAFE_PROPS = new Set(['class', 'id', 'type', 'title', 'role', 'tabindex', 
 
 // h makes an element. Children may be strings (added as text), nodes,
 // arrays of either, or null. An href may only be one of the page's own
-// #/ addresses, or the address a listed log is downloaded from.
+// #/ addresses, the address a listed log is downloaded from, or the page of
+// another server the config names: https, a ts.net name, perhaps a port,
+// and nothing more. The server holds the config to the same form.
 const LOG_DOWNLOAD = /^\/v1\/logs\/[a-z0-9-]{1,63}\/download$/;
+const OTHER_SERVER = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+ts\.net(?::[1-9][0-9]{0,4})?\/$/;
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props || {})) {
@@ -23,10 +26,14 @@ function h(tag, props, ...kids) {
     if (k.startsWith('on') && typeof v === 'function') {
       el.addEventListener(k.slice(2), v);
     } else if (k === 'href') {
-      if (typeof v !== 'string' || !(v.startsWith('#/') || LOG_DOWNLOAD.test(v))) throw new Error('only #/ links');
+      const other = typeof v === 'string' && OTHER_SERVER.test(v);
+      if (typeof v !== 'string' || !(v.startsWith('#/') || LOG_DOWNLOAD.test(v) || other)) throw new Error('only #/ links');
       el.setAttribute('href', v);
-      // A log's download is the one address that is not the page's own.
-      if (!v.startsWith('#/')) el.setAttribute('download', '');
+      // Another server's page is told nothing about this one.
+      if (other) el.setAttribute('rel', 'noopener noreferrer');
+      // A log's download is the one address of this server's that is not
+      // the page's own.
+      else if (!v.startsWith('#/')) el.setAttribute('download', '');
     } else if (k === 'text') {
       el.textContent = String(v);
     } else if (k.startsWith('aria-') || k.startsWith('data-') || SAFE_PROPS.has(k)) {
@@ -91,6 +98,8 @@ const ICONS = {
   history: 'M4 20V4m0 16h16M7 15l4-5 3 3 5-6',
   settings: 'M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1M15 4v4M9 10v4M17 16v4',
   more: 'M5 12h.01M12 12h.01M19 12h.01',
+  server: 'M4 5h16v6H4zm0 8h16v6H4zM8 8h.01M8 16h.01',
+  chevron: 'M6 9l6 6 6-6',
 };
 
 function icon(name) {
@@ -439,6 +448,19 @@ const TAB_ORDER = ['overview', 'logs', 'actions', 'events', 'services', 'contain
 
 function available() { return PAGES.filter((p) => has(p.cap)); }
 
+// otherServers are the other machines running Tailcoat that the config
+// names, without this one: the same list can then go in every server's
+// config. Anything not in the one form a link may take is left out.
+function otherServers() {
+  const list = (state.info && state.info.servers) || [];
+  return list.filter((sv) => sv && typeof sv.url === 'string' && typeof sv.label === 'string' &&
+    OTHER_SERVER.test(sv.url + '/') && new URL(sv.url).origin !== location.origin);
+}
+
+function serverLink(sv, cls) {
+  return h('a', { class: cls, href: sv.url + '/', title: 'Open Tailcoat on ' + sv.label }, icon('server'), h('span', {}, sv.label));
+}
+
 function drawNav() {
   const here = state.page;
   const link = (p, cls) => {
@@ -453,13 +475,14 @@ function drawNav() {
     if (p.group !== group) { group = p.group; side.push(h('div', { class: 'nav-group' }, group)); }
     side.push(link(p, 'nav-item'));
   }
+  const others = otherServers();
   fill(document.getElementById('side-nav'), side);
   // Phones: four sections and More.
   const tabs = TAB_ORDER.map((id) => pages.find((p) => p.id === id)).filter(Boolean).slice(0, 4);
   const rest = pages.filter((p) => !tabs.includes(p));
   const moreActive = here === 'more' || (here && rest.some((p) => p.id === here));
   const more = h('a', { class: 'nav-item', href: '#/more', 'aria-current': moreActive ? 'page' : null }, icon('more'), h('span', {}, 'More'));
-  fill(document.getElementById('tabs'), tabs.map((p) => link(p, 'nav-item')), rest.length ? more : null);
+  fill(document.getElementById('tabs'), tabs.map((p) => link(p, 'nav-item')), rest.length || others.length ? more : null);
 }
 
 function route() {
@@ -498,7 +521,9 @@ function setTitle(t, about) {
 }
 
 function drawMore(view) {
-  add(view, h('div', { class: 'tiles' }, available().map((p) => h('a', { class: 'tile', href: '#/' + p.id }, icon(p.id), p.title))));
+  add(view, h('div', { class: 'section' }, h('div', { class: 'tiles' }, available().map((p) => h('a', { class: 'tile', href: '#/' + p.id }, icon(p.id), p.title)))));
+  const others = otherServers();
+  if (others.length) add(view, section('Other servers', null, h('div', { class: 'tiles' }, others.map((sv) => serverLink(sv, 'tile')))));
 }
 
 // ---------- Overview ----------
@@ -1946,6 +1971,11 @@ function showInfo() {
   const you = info.you;
   if (you) fill(document.getElementById('you'), (you.login || you.name || 'A tagged device') + ' · ' + you.node);
   document.getElementById('version').textContent = 'Tailcoat ' + info.agent_version;
+  // Under the server's name, a line that opens into the other servers.
+  const others = otherServers();
+  fill(document.getElementById('servers'), others.length ? h('details', { class: 'others' },
+    h('summary', {}, h('span', {}, 'Other servers'), icon('chevron')),
+    h('div', { class: 'links' }, others.map((sv) => serverLink(sv, 'nav-item')))) : null);
 }
 
 document.addEventListener('DOMContentLoaded', start);

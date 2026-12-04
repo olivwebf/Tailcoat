@@ -58,6 +58,11 @@ What Tailcoat enforces regardless of who is asking:
   (RFC 8291), so the push service learns that this server sent something
   and when, not what. The page cannot turn this on; only the config file
   can.
+- **Links to other servers are only links.** `[[servers]]` in the config
+  names other machines that run Tailcoat, and the page shows a link to each.
+  An address must be https, a ts.net name and a port, with nothing after it,
+  and only the config file can list one. This server never contacts the
+  others and trusts nothing from them.
 - **Settings from the page are limited and off by default.** With
   `[page_edits]` on, the page can turn the optional sections (containers,
   timers, cron entries, updates, security, hardware, processes, Tailcoat's own

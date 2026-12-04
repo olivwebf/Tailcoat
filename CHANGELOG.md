@@ -15,6 +15,8 @@ change the config file or the page's API.
 - `[access]` in the config can name the Tailscale accounts that may open the
   page, and those that may run actions. Without it, every device on the
   tailnet can do both, as before.
+- `[[servers]]` in the config lists other machines that run Tailcoat, and the
+  page links to them under the server's name.
 - The page has PNG icons, for a phone's Home Screen and for notifications.
 
 ## 0.1.0 - 2026-12-04
