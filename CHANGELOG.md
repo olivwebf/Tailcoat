@@ -26,6 +26,4 @@ The first release.
 - `tailcoat check` to verify an install, and `tailcoat job run` to report
   scheduled jobs.
 
-Installed and used on Ubuntu 26.04 only; see
-[docs/tested.md](docs/tested.md). The security review behind this release
-is described in SECURITY.md.
+The security review behind this release is described in SECURITY.md.

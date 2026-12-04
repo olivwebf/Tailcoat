@@ -259,9 +259,7 @@ The helper reads the config on every request and needs no restart.
 If a sandbox directive appears to block something (for example the helper
 cannot reach Docker's socket or restart a unit), collect the unit name, the
 exact error and the relevant journal lines and report them to the owner
-before changing the unit file (ground rule 3). The unit files note what has
-been validated on a live system; [docs/tested.md](docs/tested.md) lists
-what has and has not been verified on a real server.
+before changing the unit file (ground rule 3).
 
 ## Working on the code
 

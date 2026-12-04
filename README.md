@@ -20,12 +20,9 @@ your LAN.
   <img src="docs/screenshots/overview-light.png" alt="Tailcoat's overview page: CPU, memory, network and load with the last hour drawn under each, a status list, disks, and recent activity." width="100%">
 </picture>
 
-> **Status: 0.1.0, the first release.** Tailcoat has been installed and used
-> on one real server (Ubuntu 26.04, with Tailscale and Docker).
-> [Tested on](docs/tested.md) lists what that covered and what it did not.
-> Its security has been reviewed once, by its author
-> ([SECURITY.md](SECURITY.md)), and not by anyone independent. Try it first
-> on a machine you can afford to experiment on.
+> **Status: 0.1.0, the first release.** Its security has been reviewed once,
+> by its author ([SECURITY.md](SECURITY.md)), and not by anyone independent.
+> Try it first on a machine you can afford to experiment on.
 
 The screenshots on this page show example data, not a real server.
 
@@ -133,9 +130,6 @@ and [SECURITY.md](SECURITY.md) to report a problem.
   ([Tailscale's guide](https://tailscale.com/docs/how-to/set-up-https-certificates)).
 - Go 1.22 or newer and `make`, only if you build from source.
 - Optional: Docker (containers), `smartmontools` (disk health).
-
-Installed and used so far on Ubuntu 26.04 only: [docs/tested.md](docs/tested.md)
-lists what was verified there and what was not.
 
 ## Installation
 
