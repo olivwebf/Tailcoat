@@ -169,6 +169,10 @@ func (h *Helper) edit(req Request) Response {
 		if !base.PageEdits.Actions {
 			return refused(CodeForbidden, "adding actions from the page is not enabled on this server", "page actions not enabled in config")
 		}
+		// Whoever may not run an action may not add or remove one.
+		if !base.Access.MayAct(req.Who.Login) {
+			return refused(CodeForbidden, "this account may not run actions on this server", "account may not run actions")
+		}
 		if ref := h.needPassword(req.Password, true); ref != nil {
 			return refused(ref.code, ref.message, ref.reason)
 		}

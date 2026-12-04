@@ -878,16 +878,18 @@ function drawActions(view) {
     const r = state.actions;
     if (!r) { fill(body, note('The list of actions cannot be read right now.', 'bad')); return; }
     fill(body, r.state_known ? null : note('The helper cannot be reached, so it is not known whether an action is running or how its last run went.', 'warn'),
-      h('div', { class: 'card' }, h('div', { class: 'list' }, r.actions.map(actionCard))));
+      r.may_run === false ? note('This account can see the actions but not run them. The config file on the server names who can.') : null,
+      h('div', { class: 'card' }, h('div', { class: 'list' }, r.actions.map((a) => actionCard(a, r.may_run !== false)))));
   };
   every(4000, async () => { await loadActions(); draw(); });
 }
 
-function actionCard(a) {
+function actionCard(a, mayRun) {
   const last = a.last_run;
   const lastKind = last ? { succeeded: 'ok', failed: 'bad', timeout: 'bad', cancelled: 'warn' }[last.status] || '' : '';
   const pending = a.pending_until && new Date(a.pending_until) > Date.now();
-  const run = h('button', { class: 'btn' + (isPower(a) ? ' danger' : ''), type: 'button', disabled: a.running || pending },
+  const run = h('button', { class: 'btn' + (isPower(a) ? ' danger' : ''), type: 'button', disabled: a.running || pending || !mayRun,
+    title: mayRun ? null : 'This account may not run actions' },
     a.running ? 'Running…' : isPower(a) ? (a.kind === 'power.reboot' ? 'Reboot' : 'Shut down') : 'Run');
   run.addEventListener('click', () => runAction(a, run));
   return h('div', { class: 'item row between' },

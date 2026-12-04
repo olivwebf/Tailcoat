@@ -15,6 +15,18 @@ password unless you set one for command actions (see below). That includes:
 - tagged devices such as other servers,
 - devices of anyone you have shared this machine with through Tailscale.
 
+To narrow that inside Tailcoat, name Tailscale accounts under `[access]` in
+the config file. `view` lists the only accounts whose devices may open the
+page; everyone else, and every tagged device, is refused before anything is
+served. `actions` lists the only accounts that may run an action or add one
+from the page; the rest can look, and can still cancel a reboot or shutdown
+that is waiting. Who a connection belongs to is what tailscaled says, so
+this is as strong as your Tailscale accounts are, and it tells accounts
+apart, not one person's devices. The helper holds actions to the same list
+as the agent reports the account: that stops a device that is not on the
+list, not someone who has taken over the agent itself, for whom the limit
+is still the config's own list of actions.
+
 If your tailnet contains anything other than your own personal devices,
 restrict access to TCP port 7443 on this machine with your tailnet's
 [access controls](https://tailscale.com/docs/features/access-control).

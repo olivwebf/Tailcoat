@@ -53,6 +53,9 @@ type ActionList struct {
 	// StateKnown is false when the helper could not be asked, in which
 	// case running and last_run say nothing.
 	StateKnown bool `json:"state_known"`
+	// MayRun is whether the account asking may run actions. If not, it
+	// can still see them, and cancel a reboot or shutdown that is waiting.
+	MayRun bool `json:"may_run"`
 }
 
 const (
@@ -142,11 +145,15 @@ type CancelResponse struct {
 
 // registerActions adds the action endpoints to mux.
 //
-// Anyone the tailnet gate lets in may run any action the config allows. The
-// agent passes each request to the helper with who asked, as tailscaled
-// told the gate; the helper checks the allowlist and its limits against the
-// root-owned config, records the request and does the work.
-func registerActions(mux *http.ServeMux, list []actions.Info, runner ActionRunner, log *slog.Logger) {
+// Anyone the tailnet gate lets in may run any action the config allows,
+// unless the config names the accounts that may. The agent passes each
+// request to the helper with who asked, as tailscaled told the gate; the
+// helper checks the allowlist, the accounts and its limits against the
+// root-owned config, records the request and does the work. mayRun is the
+// same question asked here, only so that the page can say so beforehand:
+// a request from an account that may not is still passed on, and it is the
+// helper that refuses and records it.
+func registerActions(mux *http.ServeMux, list []actions.Info, runner ActionRunner, mayRun func(login string) bool, log *slog.Logger) {
 	known := map[string]bool{}
 	for _, a := range list {
 		known[a.ID] = true
@@ -159,7 +166,7 @@ func registerActions(mux *http.ServeMux, list []actions.Info, runner ActionRunne
 	// helper cannot be asked the list is still served, marked as such.
 	mux.HandleFunc("GET /v1/actions", func(w http.ResponseWriter, r *http.Request) {
 		byID, password, known := state.get(whoFrom(r.Context()))
-		out := ActionList{Actions: make([]ActionItem, 0, len(list)), StateKnown: known}
+		out := ActionList{Actions: make([]ActionItem, 0, len(list)), StateKnown: known, MayRun: mayRun == nil || mayRun(whoFrom(r.Context()).Login)}
 		for _, a := range list {
 			item := ActionItem{Info: a, NeedsPassword: password && a.Kind == config.KindCommand}
 			if st, ok := byID[a.ID]; ok {

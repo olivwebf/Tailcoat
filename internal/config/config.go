@@ -85,6 +85,8 @@ type Config struct {
 	TailcoatLogs TailcoatLogs `toml:"tailcoat_logs"`
 	// PageEdits is its own section, [page_edits].
 	PageEdits PageEdits `toml:"page_edits"`
+	// Access is its own section, [access].
+	Access Access `toml:"access"`
 	// Notifications is its own section, [notifications].
 	Notifications Notifications `toml:"notifications"`
 
@@ -552,6 +554,7 @@ func (c Config) Validate() error {
 	c.validateAlerts(add)
 	c.validatePageEdits(add)
 	c.validateNotifications(add)
+	c.validateAccess(add)
 
 	return errors.Join(errs...)
 }
