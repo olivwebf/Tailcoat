@@ -596,3 +596,45 @@ func TestOpenStartsEmptyWhenTheFileIsBad(t *testing.T) {
 		t.Errorf("a store from a bad file: %+v", res)
 	}
 }
+
+func TestForgetDisk(t *testing.T) {
+	s := NewStore()
+	now := time.Unix(1_800_000_000, 0)
+	for i := 0; i < 4; i++ {
+		s.Record(now.Add(time.Duration(i)*15*time.Second), []Sample{
+			{Key: Key{Metric: MetricCPU}, Value: 5},
+			{Key: Key{Metric: MetricDisk, Label: "/"}, Value: 1},
+			{Key: Key{Metric: MetricDisk, Label: "/mnt/old"}, Value: 2},
+		})
+	}
+	if _, ok := s.ForgetDisk(DiskID("/nowhere")); ok {
+		t.Error("forgot a disk that was never recorded")
+	}
+	// An id names a disk and nothing else: the CPU's series has no label,
+	// and the id of the empty label must not reach it.
+	if _, ok := s.ForgetDisk(DiskID("")); ok {
+		t.Error("the empty label matched something")
+	}
+	mount, ok := s.ForgetDisk(DiskID("/mnt/old"))
+	if !ok || mount != "/mnt/old" {
+		t.Fatalf("got %q, %v", mount, ok)
+	}
+	for _, r := range Ranges {
+		res, _ := s.Query(r.Name, now.Add(time.Minute))
+		var labels []string
+		for _, x := range res.Series {
+			labels = append(labels, x.Key.Metric+" "+x.Key.Label)
+		}
+		if len(labels) != 2 || labels[0] != MetricCPU+" " || labels[1] != MetricDisk+" /" {
+			t.Errorf("%s: left with %q", r.Name, labels)
+		}
+	}
+	// Still mounted, it is simply recorded again.
+	s.Record(now.Add(2*time.Minute), []Sample{{Key: Key{Metric: MetricDisk, Label: "/mnt/old"}, Value: 3}})
+	if res, _ := s.Query("hour", now.Add(2*time.Minute)); len(res.Series) != 3 {
+		t.Errorf("after recording again: %d series, want it back", len(res.Series))
+	}
+	if len(DiskID("/")) != 16 || DiskID("/") == DiskID("/boot") {
+		t.Error("ids are not 16 characters, or collide")
+	}
+}

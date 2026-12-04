@@ -67,7 +67,10 @@ What Tailcoat enforces regardless of who is asking:
   `[page_edits]` on, the page can turn the optional sections (containers,
   timers, cron entries, updates, security, hardware, processes, Tailcoat's own
   logs) on and off, add alert rules, add a systemd unit's journal or a
-  container's log to the Logs page, and remove what it added. It cannot add
+  container's log to the Logs page, and remove what it added. It can also
+  clear a disk that is no longer mounted out of the History page; the request
+  names the disk by an id, never by a path, and removes only the agent's own
+  record. It cannot add
   a log by file path, and cannot change or remove anything written in the
   config file. It cannot add or change an action unless you also set
   `actions = true` (see below). Keep in mind that a log added this way can

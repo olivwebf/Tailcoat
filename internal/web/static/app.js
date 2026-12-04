@@ -1161,16 +1161,40 @@ function drawHistory(view) {
     // A disk's chart runs from empty to full, so the line shows how full
     // the disk is and not only how its use has changed.
     const sizes = {};
+    // Which disks are mounted now. Unknown if the question fails, and
+    // then no disk is offered for removal.
+    let mounted = null;
     try {
-      for (const d of (await api('/v1/system')).disks || []) if (d.total_bytes) sizes[d.mount] = d.total_bytes;
+      const disks = (await api('/v1/system')).disks || [];
+      mounted = new Set(disks.map((d) => d.mount));
+      for (const d of disks) if (d.total_bytes) sizes[d.mount] = d.total_bytes;
     } catch (e) { /* the charts fall back to their own scale */ }
+    // A disk that is no longer mounted can be cleared out of the history.
+    const forget = (x) => {
+      if (!r.may_forget || !mounted || x.metric !== 'disk.used_bytes' || !x.id || mounted.has(x.label)) return null;
+      const b = h('button', { class: 'btn small', type: 'button', title: 'Remove this disk from the history' }, 'Remove');
+      b.addEventListener('click', async () => {
+        const yes = await confirmDialog({ title: 'Remove ' + x.label + ' from the history?',
+          body: 'This disk is no longer mounted. Its recorded use is removed from every range and cannot be brought back.',
+          yes: 'Remove', kind: 'danger' });
+        if (!yes) return;
+        b.disabled = true;
+        try {
+          await api('/v1/history/disks/' + x.id + '/forget', { method: 'POST' });
+          toast('Removed ' + x.label + ' from the history.', 'ok');
+        } catch (e) { toast(e instanceof ApiError ? e.message : 'Could not remove it.', 'bad'); }
+        load();
+      });
+      return b;
+    };
     const tx = r.series.find((x) => x.metric === 'net.tx_bytes_per_sec');
     fill(body, series.map((x) => {
       const [name, fmt] = METRIC_NAMES[x.metric];
       const second = x.metric === 'net.rx_bytes_per_sec' ? tx : null;
       return h('div', { class: 'card' }, h('div', { class: 'row between' },
         h('h3', {}, name, x.label ? [' ', h('span', { class: 'mono muted' }, x.label)] : null),
-        second ? h('div', { class: 'legend' }, h('span', { class: 'a' }, 'in'), h('span', { class: 'b' }, 'out')) : null),
+        second ? h('div', { class: 'legend' }, h('span', { class: 'a' }, 'in'), h('span', { class: 'b' }, 'out')) : null,
+        forget(x)),
       x.metric === 'disk.used_bytes' && sizes[x.label] ? chart(r, x, null, fmt, sizes[x.label], 'of ' + bytes(sizes[x.label]))
         : chart(r, x, second, fmt, x.metric === 'cpu.usage_percent' ? 100 : null));
     }));

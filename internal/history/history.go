@@ -12,6 +12,8 @@
 package history
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"math"
 	"regexp"
 	"sort"
@@ -309,6 +311,39 @@ type Result struct {
 // metricOrder is the order series are returned in.
 var metricOrder = map[string]int{
 	MetricCPU: 0, MetricLoad: 1, MetricMemory: 2, MetricSwap: 3, MetricNetRx: 4, MetricNetTx: 5, MetricDisk: 6,
+}
+
+// DiskID names a disk's series in an address: the page says which disk to
+// forget with this, never with the mount point itself.
+func DiskID(mount string) string {
+	sum := sha256.Sum256([]byte(mount))
+	return hex.EncodeToString(sum[:8])
+}
+
+// ForgetDisk drops what is recorded for the disk that id names, from every
+// range. It returns the disk's mount point, and false if no recorded disk
+// has that id. A disk that is still mounted is recorded again from the next
+// reading on.
+func (s *Store) ForgetDisk(id string) (string, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	mount, found := "", false
+	for _, r := range s.rings {
+		for key := range r.cols {
+			if key.Metric == MetricDisk && DiskID(key.Label) == id {
+				mount, found = key.Label, true
+				delete(r.cols, key)
+				delete(r.cur, key)
+			}
+		}
+		for key := range r.cur {
+			if key.Metric == MetricDisk && DiskID(key.Label) == id {
+				mount, found = key.Label, true
+				delete(r.cur, key)
+			}
+		}
+	}
+	return mount, found
 }
 
 // Query returns the named range ending at now. The second result is false if
