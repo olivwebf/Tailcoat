@@ -5,7 +5,7 @@ import "runtime/debug"
 
 // Base is the version the code in this tree is working towards. A build
 // that is not a release names itself after it.
-const Base = "0.2.0-dev"
+const Base = "0.3.0-dev"
 
 // Agent is the version the programs report. A release sets it at build
 // time, which "make build" does when HEAD is a tag vX.Y.Z:
