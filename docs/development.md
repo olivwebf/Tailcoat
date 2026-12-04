@@ -7,9 +7,9 @@ make build
 
 Releases: give the version a dated section in `CHANGELOG.md` and push a tag
 `vX.Y.Z`. The release workflow runs the
-checks, builds the archives with `make dist` and publishes them with their
+checks, builds the archives and Debian packages with `make dist` and publishes them with their
 checksums. Afterwards, move `Base` in `internal/version` on to the next
-version, such as `0.2.0-dev`.
+version, such as `0.3.0-dev`.
 
 Versions: a build of a release tag `vX.Y.Z` reports `X.Y.Z`. Any other build
 reports the next release's version with the commit it was built from, such
@@ -28,7 +28,7 @@ internal/api/          the JSON API the page uses
 internal/helper/       action execution, audit log, privileged read-only queries
 internal/config/       config loading and validation
 internal/...           statistics, logs, alerts, history, events, jobs, checks, and so on
-packaging/             systemd units and the example config
+packaging/             systemd units, the example config and the Debian package
 ```
 
 Third-party dependencies are few:
