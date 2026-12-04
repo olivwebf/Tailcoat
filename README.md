@@ -20,7 +20,7 @@ your LAN.
   <img src="docs/screenshots/overview-light.png" alt="Tailcoat's overview page: CPU, memory, network and load with the last hour drawn under each, a status list, disks, and recent activity." width="100%">
 </picture>
 
-> **Status: 0.1.0, the first release.** Its security has been reviewed once,
+> **Status: 0.2.0, an early release.** Its security has been reviewed once,
 > by its author ([SECURITY.md](SECURITY.md)), and not by anyone independent.
 > Try it first on a machine you can afford to experiment on.
 

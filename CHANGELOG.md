@@ -4,7 +4,7 @@ What changed in each release of Tailcoat, newest first. Versions follow
 [Semantic Versioning](https://semver.org/); until 1.0, a minor version may
 change the config file or the page's API.
 
-## Unreleased
+## 0.2.0 - 2026-12-04
 
 - Notifications. With `[notifications]` on in the config, a phone or browser
   on the tailnet can ask, on the Settings page, to be notified when an alert
