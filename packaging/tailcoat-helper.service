@@ -9,7 +9,7 @@
 #   sudo install -m 0644 tailcoat-helper.service /etc/systemd/system/
 #   sudo systemctl daemon-reload && sudo systemctl enable --now tailcoat-helper
 #
-# Validated on Ubuntu 26.04 with systemd 259 (see "Tested on" in README.md):
+# Validated on Ubuntu 26.04 with systemd 259:
 # with these settings the helper restarted units and containers, ran
 # commands as root and as another user, scheduled and cancelled a reboot,
 # and read Docker, crontabs, failed logins and SMART data. On another
