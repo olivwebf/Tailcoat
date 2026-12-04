@@ -1633,7 +1633,7 @@ function drawNotifications(view) {
       }
       load();
     });
-    let why = 'Get a notification on this device when an alert fires or resolves. It is sent through your browser\'s push service, which is run by Apple, Google, Mozilla or Microsoft depending on the browser, and is encrypted so that only this browser can read it.';
+    let why = 'Get notified when an alert fires or resolves. Sent encrypted through your browser\'s push service.';
     if (!able) why = 'This browser cannot receive notifications. On an iPhone or iPad, add this page to the Home Screen (Share, then Add to Home Screen) and open it from there.';
     else if (blocked) why = 'Notifications are blocked for this page in the browser\'s settings. Allow them there, then come back.';
 
