@@ -1,0 +1,21 @@
+#!/bin/sh
+# Runs after the package's files are removed. "apt remove" keeps the config,
+# the history and the audit log; "apt purge" removes them and the user.
+set -e
+
+if [ -d /run/systemd/system ]; then
+	systemctl daemon-reload || true
+fi
+
+if [ "$1" = purge ]; then
+	rm -rf /etc/tailcoat /var/lib/tailcoat /var/lib/tailcoat-helper /var/log/tailcoat
+	rm -rf /etc/systemd/system/tailcoat-helper.service.d
+	if getent passwd tailcoat > /dev/null; then
+		deluser --system --quiet tailcoat || true
+	fi
+	if getent group tailcoat > /dev/null; then
+		delgroup --system --quiet tailcoat || true
+	fi
+	echo "tailcoat: if /etc/default/tailscaled names tailcoat in TS_PERMIT_CERT_UID, remove that line and restart tailscaled."
+fi
+exit 0

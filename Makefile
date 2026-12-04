@@ -47,7 +47,8 @@ install:
 
 # The files of a release: for each architecture, an archive of the three
 # programs with the systemd units, the example config and the documents, and
-# one list of checksums. "make dist VERSION=1.2.3"; the release workflow runs
+# a Debian package of the same programs (see packaging/deb/build.sh; it
+# needs dpkg-deb); and one list of checksums. "make dist VERSION=1.2.3"; the release workflow runs
 # it for a tag.
 #
 # The programs are built without cgo, so that they run whatever C library
@@ -68,11 +69,12 @@ dist:
 		done; \
 		cp -r packaging $(DIST_DOCS) $$dir/ || exit 1; \
 		mkdir $$dir/docs && cp docs/*.md $$dir/docs/ || exit 1; \
+		SOURCE_DATE_EPOCH=0 packaging/deb/build.sh $(VERSION) $$arch $$dir $(DIST) || exit 1; \
 		tar -C $(DIST) --sort=name --owner=0 --group=0 --numeric-owner --mtime='@0' \
 			-czf $(DIST)/tailcoat-linux-$$arch.tar.gz tailcoat-$(VERSION)-linux-$$arch || exit 1; \
 		rm -r $$dir; \
 	done
-	@cd $(DIST) && sha256sum *.tar.gz > SHA256SUMS && cat SHA256SUMS
+	@cd $(DIST) && sha256sum *.tar.gz *.deb > SHA256SUMS && cat SHA256SUMS
 
 clean:
 	rm -rf $(BIN) $(DIST)

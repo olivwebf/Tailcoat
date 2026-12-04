@@ -1,7 +1,7 @@
 name: Release
 
-# Pushing a tag vX.Y.Z makes the release: the tests run, the archives are
-# built from the tagged commit, and they are published with their checksums
+# Pushing a tag vX.Y.Z makes the release: the tests run, the archives and
+# Debian packages are built from the tagged commit, and they are published with their checksums
 # and that version's section of CHANGELOG.md.
 on:
   push:
@@ -49,4 +49,5 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" --verify-tag --title "Tailcoat $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
-            dist/tailcoat-linux-amd64.tar.gz dist/tailcoat-linux-arm64.tar.gz dist/SHA256SUMS
+            dist/tailcoat-linux-amd64.tar.gz dist/tailcoat-linux-arm64.tar.gz \
+            "dist/tailcoat_${VERSION}_amd64.deb" "dist/tailcoat_${VERSION}_arm64.deb" dist/SHA256SUMS

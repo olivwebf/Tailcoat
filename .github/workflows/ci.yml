@@ -50,3 +50,17 @@ jobs:
           tar -xzf dist/tailcoat-linux-amd64.tar.gz -C "$RUNNER_TEMP"
           test "$("$RUNNER_TEMP"/tailcoat-0.0.0-ci-linux-amd64/tailcoat version)" = "tailcoat 0.0.0-ci"
           (cd dist && sha256sum -c SHA256SUMS)
+      - name: The Debian package installs, starts nothing, and purges
+        run: |
+          sudo dpkg -i dist/tailcoat_0.0.0-ci_amd64.deb
+          test "$(tailcoat version)" = "tailcoat 0.0.0-ci"
+          id tailcoat
+          test "$(sudo stat -c '%a %U %G' /etc/tailcoat/tailcoat.toml)" = "640 root tailcoat"
+          sudo tailcoatd -check-config
+          systemctl cat tailcoatd.service tailcoat-helper.service | grep -q '^ExecStart=/usr/bin/tailcoatd$'
+          test "$(systemctl is-enabled tailcoatd.service)" = disabled
+          test "$(systemctl is-active tailcoatd.service)" = inactive
+          sudo dpkg -P tailcoat
+          ! id tailcoat 2>/dev/null
+          test ! -e /etc/tailcoat
+          test ! -e /usr/lib/systemd/system/tailcoatd.service

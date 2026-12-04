@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs before the package's files are removed. On an upgrade the services
+# keep running; postinst restarts them with the new programs.
+set -e
+
+if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+	systemctl disable --now tailcoatd.service tailcoat-helper.service > /dev/null 2>&1 || true
+fi
+exit 0
