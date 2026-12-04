@@ -4,6 +4,14 @@ What changed in each release of Tailcoat, newest first. Versions follow
 [Semantic Versioning](https://semver.org/); until 1.0, a minor version may
 change the config file or the page's API.
 
+## Unreleased
+
+- The History page offers a Remove button on the chart of a disk that is no
+  longer mounted, to clear it from every range at once. Without it such a
+  disk stays until its readings age out, up to a month. Only where
+  `[page_edits]` is on, and only for the accounts it allows.
+- The line under "Notify this device" on the Settings page is shorter.
+
 ## 0.2.0 - 2026-12-04
 
 - Notifications. With `[notifications]` on in the config, a phone or browser

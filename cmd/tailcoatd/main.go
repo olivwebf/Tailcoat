@@ -248,6 +248,11 @@ func run(cfg config.Config, opts options, log *slog.Logger) error {
 	}()
 
 	src := api.Sources{Page: web.PageID(), System: sampler, History: past}
+	if cfg.PageEdits.Enabled {
+		// Whoever may change settings from the page may also clear a
+		// removed disk out of the history.
+		src.HistoryMayForget = cfg.PageEdits.MayEdit
+	}
 	// watched reads the state of the units in services.watch, if any.
 	var watched *services.Reader
 

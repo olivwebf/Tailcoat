@@ -52,6 +52,9 @@ type Sources struct {
 	Containers bool
 	// History is nil when the agent keeps no history.
 	History HistorySource
+	// HistoryMayForget says whether an account may forget a disk that is
+	// no longer mounted. Nil means nobody may.
+	HistoryMayForget func(login string) bool
 	// Events is nil when the agent keeps no record of events.
 	Events EventSource
 	// Alerts is nil when the config lists no alert rules.
@@ -180,7 +183,11 @@ func NewHandler(src Sources, log *slog.Logger) http.Handler {
 	}
 	if src.History != nil {
 		capabilities = append(capabilities, "history")
-		registerHistory(mux, src.History)
+		var forget *HistoryForget
+		if src.HistoryMayForget != nil {
+			forget = &HistoryForget{MayForget: src.HistoryMayForget, System: src.System, Log: log}
+		}
+		registerHistory(mux, src.History, forget)
 	}
 	if src.Events != nil {
 		capabilities = append(capabilities, "events")
