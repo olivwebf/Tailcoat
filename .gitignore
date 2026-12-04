@@ -1,0 +1,17 @@
+# Build output
+/bin/
+/tailcoatd
+/tailcoat-helper
+*.test
+*.out
+
+# Local state and secrets
+*.pem
+*.key
+/dist/
+
+# OS and editors
+.DS_Store
+*.swp
+.idea/
+.vscode/

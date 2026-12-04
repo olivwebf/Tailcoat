@@ -1,0 +1,111 @@
+# systemd unit for the Tailcoat agent.
+#
+# The agent serves Tailcoat's page on this machine's Tailscale address only.
+# It needs Tailscale running with its tailscale0 interface (not userspace
+# networking), Linux 5.7 or newer, and in the Tailscale admin console, on
+# the DNS page: MagicDNS and HTTPS Certificates turned on.
+#
+# Before enabling:
+#   sudo useradd --system --no-create-home --shell /usr/sbin/nologin tailcoat
+#   sudo install -m 0755 tailcoatd tailcoat /usr/local/bin/
+#   sudo install -d -m 0755 /etc/tailcoat
+#   sudo install -m 0640 -g tailcoat tailcoat.example.toml /etc/tailcoat/tailcoat.toml
+#   sudoedit /etc/tailcoat/tailcoat.toml        # name your own units
+#   sudo tailcoatd -check-config
+#
+#   # Let the agent fetch this machine's ts.net certificate from tailscaled.
+#   # Only one user can be named there: if another program already is, the
+#   # agent cannot have the certificate and the page is not served.
+#   echo 'TS_PERMIT_CERT_UID=tailcoat' | sudo tee -a /etc/default/tailscaled
+#   sudo systemctl restart tailscaled
+#
+#   sudo install -m 0644 tailcoatd.service /etc/systemd/system/tailcoatd.service
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tailcoatd
+#   sudo -u tailcoat tailcoat check             # says what is missing, and the address
+#
+# Every device on your tailnet can open the page and run the actions the
+# config lists. To narrow that, allow port 7443 on this machine only from
+# your own devices in the tailnet's access rules.
+#
+# The config is readable by root and the agent, not by every user: it can
+# hold the address and token alerts are sent to, and it says what each
+# command action runs, which the page is never told.
+#
+# The agent reads logs through two groups: adm for files under /var/log, and
+# systemd-journal for the journal. A unit fails to start if a group it names
+# does not exist, so on a distribution without an adm group, remove it from
+# SupplementaryGroups below. An agent that serves no logs needs neither.
+
+[Unit]
+Description=Tailcoat monitoring agent
+Documentation=https://github.com/olivwebf/tailcoat
+# The agent waits for Tailscale by itself and says in the journal what it is
+# waiting for; this only saves it the wait at boot.
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/tailcoatd
+# The agent starts over in place to read a changed config, and carries on
+# with the one it has if the new one is not valid.
+ExecReload=/bin/kill -HUP $MAINPID
+User=tailcoat
+Group=tailcoat
+SupplementaryGroups=adm systemd-journal
+Restart=on-failure
+RestartSec=5
+
+# Directories systemd creates and owns for the service.
+StateDirectory=tailcoat
+StateDirectoryMode=0700
+# tailcoat-jobs holds the socket that "tailcoat job run" reports to. The
+# agent opens that directory to other users itself.
+RuntimeDirectory=tailcoat-jobs
+RuntimeDirectoryMode=0750
+
+# Limits. The agent is the part that faces the tailnet; whatever a client
+# manages to make it hold, the server keeps the rest of its memory. An agent
+# that reaches the limit is stopped and started again by Restart= above.
+# On the test server the agent's memory peaked at 130 MiB; these limits have
+# not been reached in testing. If the agent is being stopped for memory on a
+# server with many log sources, raise MemoryMax.
+MemoryMax=512M
+TasksMax=256
+LimitNOFILE=4096
+
+# Sandbox. The agent needs to read /proc for statistics, so ProcSubset and
+# ProtectProc are deliberately not set.
+#
+# ProtectHome=yes hides /home from the agent. If /home is its own partition,
+# that disk will be missing from the statistics. To be decided once this has
+# run on a real server: keep it hidden, or relax to ProtectHome=read-only.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+# AF_UNIX reaches tailscaled's socket, the helper and the job socket.
+# Tying the listener to tailscale0 (SO_BINDTODEVICE) takes no capability on
+# Linux 5.7 and newer. AF_NETLINK is needed to look up tailscale0 and its
+# addresses (Go's net.InterfaceByName); without it the page is never served.
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

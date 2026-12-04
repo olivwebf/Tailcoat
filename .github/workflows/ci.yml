@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# The job reads the repository and nothing else.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and test (Go ${{ matrix.go }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version go.mod allows, and the current one.
+        go: ["1.22", "stable"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ matrix.go }}
+      - name: Formatting
+        run: make fmt
+      - name: Dependencies are tidy and verified
+        run: |
+          go mod verify
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+      - name: Vet
+        run: make vet
+      - name: The page's script parses
+        run: node --check internal/web/static/app.js
+      - name: Test
+        run: make test
+      - name: Build
+        run: make build
+      - name: The release archives can be made
+        run: |
+          make dist VERSION=0.0.0-ci
+          tar -xzf dist/tailcoat-linux-amd64.tar.gz -C "$RUNNER_TEMP"
+          test "$("$RUNNER_TEMP"/tailcoat-0.0.0-ci-linux-amd64/tailcoat version)" = "tailcoat 0.0.0-ci"
+          (cd dist && sha256sum -c SHA256SUMS)

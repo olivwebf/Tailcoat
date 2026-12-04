@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#FAFAFA" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0A0A0B" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<title>Tailcoat</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/static/manifest.webmanifest">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/theme.js"></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<div id="app">
+  <aside id="side" aria-label="Sections">
+    <div class="brand"><img src="/static/icon.svg" alt="" width="30" height="30"><div><div class="host hostname">Tailcoat</div><div class="product">Tailcoat</div></div></div>
+    <nav id="side-nav"></nav>
+    <div id="side-foot"><div id="you"></div><div id="version"></div></div>
+  </aside>
+  <div id="main">
+    <header id="top">
+      <div class="where hostname"></div>
+      <h1 id="title">Tailcoat</h1>
+      <p id="about"></p>
+    </header>
+    <div id="banners"></div>
+    <main id="view" tabindex="-1"><p class="muted">Loading…</p></main>
+  </div>
+  <nav id="tabs" aria-label="Sections"></nav>
+</div>
+<div id="toasts" aria-live="polite"></div>
+<noscript><p class="noscript">Tailcoat's page needs JavaScript.</p></noscript>
+</body>
+</html>

@@ -1,0 +1,302 @@
+# Example Tailcoat configuration: /etc/tailcoat/tailcoat.toml
+#
+# Everything the web page can see or do is listed here. The page can add to
+# it only if you turn on [page_edits] below. The file and its directory must be owned by root and not
+# writable by group or others, or the agent refuses to start.
+#
+# Check a file before restarting the agent:
+#   sudo tailcoatd -check-config -config /etc/tailcoat/tailcoat.toml
+#
+# The page is served at https://<this machine's Tailscale name>:7443, on
+# the machine's Tailscale address only, to devices on your tailnet. Every
+# device on the tailnet can open it and can run every action listed below.
+# Without a config file it shows nothing but system statistics. A misspelled
+# or unknown setting is an error.
+#
+# Actions also need the tailcoat-helper service, which carries them out.
+
+[web]
+# The port the page is served on. It must be 1024 or above. There is no
+# setting for the address: the agent listens on Tailscale and nowhere else.
+port = 7443
+
+[services]
+# Units whose state the page may show.
+watch = ["apache2.service", "myapp.service"]
+
+# Log sources the page may show. Each has an ID; the page asks for a log by
+# ID and never sends a path. A file must be a regular file, not a symbolic
+# link, and readable by the agent's user (on Debian and Ubuntu, files under
+# /var/log readable by the adm group are).
+[[logs]]
+id = "apache-access"
+label = "Apache access"
+path = "/var/log/apache2/access.log"
+
+[[logs]]
+id = "myapp"
+label = "My app"
+journal_unit = "myapp.service"
+
+# A Docker container's log, as "docker logs" shows it. Needs tailcoat-helper.
+# Applications often print passwords and tokens into their own logs; anyone
+# on your tailnet can read what is listed here.
+# [[logs]]
+# id = "blog"
+# label = "Blog container"
+# container = "blog-web-1"
+
+# Docker containers. With this on, the page lists every container with its
+# state, health, uptime, restarts, CPU and memory. It never shows a
+# container's environment, command or mounts. Needs tailcoat-helper.
+[containers]
+enabled = false
+
+# Actions the page may run. None are enabled unless listed here. Anyone on
+# your tailnet can run any of them; each run asks for a confirmation on the
+# page, and every request is recorded in /var/log/tailcoat/audit.log with
+# the Tailscale account and device it came from.
+#
+# The systemd kinds each name exactly one unit and take no arguments:
+#   systemd.restart, systemd.start, systemd.stop, systemd.reload
+# Power, container and command actions are described at the end of this file.
+[[actions]]
+id = "restart-myapp"
+label = "Restart My app"
+kind = "systemd.restart"
+unit = "myapp.service"
+
+# systemd's timers: with this on, the page lists every timer with its last
+# and next run and how the unit it starts last ended.
+[timers]
+enabled = false
+
+# cron: with this on, the page lists every cron entry on the server, for
+# every user, with its schedule and the name of the program it runs. The
+# rest of each command line is never shown. Needs tailcoat-helper. As
+# installed the helper reads the system's crontabs and root's; to include
+# other users' own crontabs, see tailcoat-helper-cron.conf.
+[cron]
+enabled = false
+
+# Scheduled jobs that report how they went. List a job here, then put
+# "tailcoat job run <id> --" in front of its command, in a crontab line or
+# anywhere else:
+#
+#   0 3 * * *  tailcoat job run backup -- /usr/local/bin/backup.sh
+#
+# The command runs exactly as before. Afterwards the page shows when it last
+# ran, whether it worked and how long it took.
+#
+#   users   who may report for this job, besides root. A job in another
+#           user's crontab must name that user.
+#   expect_every_seconds
+#           how often it should run. With it, a job.missed alert can tell you
+#           when it stops running at all.
+#   keep_output
+#           also show the last lines the job printed. Off by default: output
+#           can contain passwords.
+#
+# [[jobs]]
+# id = "backup"
+# label = "Nightly backup"
+# users = ["deploy"]
+# expect_every_seconds = 86400
+
+# Package updates: with this on, the page shows which packages have updates
+# waiting, how many are security updates, and whether a reboot is required.
+# Debian and Ubuntu only for now. The agent never installs anything.
+[updates]
+enabled = false
+
+# Security overview: with this on, the page shows who is logged in, recent
+# logins, failed logins and where they came from, whether ufw or firewalld is
+# on, and which ports are listening. It is a view and changes nothing. It also
+# tells every device on your tailnet which accounts log in and from where, so
+# leave it off if that is more than you want them to know. Failed logins need
+# the helper running.
+[security]
+enabled = false
+
+# Hardware: with this on, the page shows temperatures, fan speeds, and the
+# machine's disks. For the health each disk reports, install smartctl (the
+# smartmontools package) and run the helper; without them the disks are
+# still listed. A virtual machine has no sensors and its disks keep no
+# health data, and the page will say so.
+[hardware]
+enabled = false
+
+# Processes: with this on, the page shows which processes are using the most
+# CPU and memory, with each one's name, owner and systemd unit. Command
+# lines are never shown or read. There is no way to end a process from the
+# page; write an action for the service instead.
+[processes]
+enabled = false
+
+# Settings from the page: with this on, the page gets a Settings section
+# where the optional sections ([containers], [timers], [cron], [updates],
+# [security], [hardware], [processes], [tailcoat_logs]) can be turned on and
+# off without editing this file. Alert rules and logs can be added there
+# too: any kind of rule that [[alerts]] accepts, the journal of a systemd
+# unit, and (only while [containers] is on in this file) the log of a
+# container. A log read from a file path can only be added in this file. The
+# page can remove what it added, but cannot change or remove anything in this
+# file.
+# Actions can only be added in this file unless "actions" is on.
+#
+# Think before turning it on if your tailnet has devices that are not yours:
+# whoever can change settings decides what every tailnet device can see,
+# down to the journal of any unit on this server.
+#
+# This file is never written. tailcoat-helper stores the page's changes in
+# /var/lib/tailcoat-helper/page-edits.toml and applies them on top of this
+# file; delete that file to go back to what is written here. Each change is
+# recorded in the audit log with who made it.
+#
+#   logins   if set, only these Tailscale accounts can change a setting;
+#            everyone else can only view them. If omitted, any tailnet
+#            device can.
+#   actions  also let the page add actions, of any kind that [[actions]]
+#            accepts, and remove the ones it added. This is a much bigger
+#            step than the rest: an action can be a command that runs as
+#            root, so anyone who can open the page and knows the server's
+#            password can then run anything on this server. The helper
+#            requires the password each time, and adds nothing until one
+#            is set:
+#                sudo tailcoat password set
+#            If the password is later cleared, the actions added from
+#            the page stop running until one is set again.
+#            Leave it off unless that is what you want.
+[page_edits]
+enabled = false
+# logins = ["you@example.com"]
+# actions = false
+
+# Tailcoat's own logs: on unless you turn them off. The page lists them after
+# your own, as "Tailcoat agent" (the agent's journal) and, when anything here
+# uses tailcoat-helper, "Tailcoat helper" (its journal) and "Tailcoat audit
+# log" (/var/log/tailcoat/audit.log). The audit log says why an action was
+# refused or failed, and names the Tailscale login and device behind every
+# action, as the timeline does. The output of command actions is not listed.
+# Log IDs starting with "tailcoat-" are reserved for these.
+[tailcoat_logs]
+enabled = true
+
+# Health checks: things the agent tests at an interval. Add an alert of kind
+# check.failing to be told when one fails.
+#
+#   kind = "http"   url = "http://127.0.0.1:8080/health"; passes when the
+#                   answer has status 200, or the expect_status you give.
+#                   Only a loopback or private IP address, and plain http.
+#   kind = "tcp"    address = "127.0.0.1:5432"; passes when the port accepts
+#                   a connection. Only a loopback or private IP address.
+#   kind = "tls"    address = "example.com:443"; passes when the certificate
+#                   is valid and has more than warn_days left (default 14).
+#   interval_seconds   how often; default 60, from 15 to 3600
+#   timeout_seconds    default 5, at most 30
+#
+# [[checks]]
+# id = "site"
+# label = "The site answers"
+# kind = "http"
+# url = "http://127.0.0.1:8080/"
+#
+# [[checks]]
+# id = "cert"
+# label = "Site certificate"
+# kind = "tls"
+# address = "example.com:443"
+
+# Alerts are rules the agent checks continuously. The page shows which are
+# firing, and the timeline records each time one fires or resolves. Nothing
+# is sent anywhere: the agent makes no connections of its own for alerts.
+#
+#   kind    disk.used_percent    how full a disk is; add mount = "/home" to
+#                                name one, or leave it out to cover them all
+#           memory.used_percent, swap.used_percent, cpu.usage_percent
+#           load.per_core        load average divided by the number of cores
+#           service.not_active   a unit from services.watch is not running;
+#                                takes unit = "...", and no "above"
+#           container.not_running  takes container = "...", no "above"
+#           job.failed, job.missed take job = "<a [[jobs]] id>", no "above"
+#           check.failing          takes check = "<a [[checks]] id>"
+#           updates.security_pending, updates.reboot_required
+#                                  take nothing else; need [updates] on
+#           disk.failing           a disk reports that it is failing; takes
+#                                  nothing else; needs [hardware] on. If you
+#                                  set up one alert, make it this one.
+#           temperature.celsius    the hottest sensor; needs [hardware] on
+#   above   the threshold
+#   for_seconds
+#           how long it must stay over the threshold before the alert fires.
+#           Default 0. For CPU, load and service rules, use a minute or
+#           more, so that a restart or a brief spike does not fire them.
+#
+# [[alerts]]
+# id = "disk"
+# label = "A disk is nearly full"
+# kind = "disk.used_percent"
+# above = 90
+#
+# [[alerts]]
+# id = "myapp-down"
+# label = "My app is down"
+# kind = "service.not_active"
+# unit = "myapp.service"
+# for_seconds = 60
+
+# The power kinds restart the whole machine or turn it off:
+#   power.reboot, power.shutdown
+# Neither happens immediately. The server waits delay_seconds (default 60,
+# at least 15, at most 600), and during that time anyone on the tailnet can
+# cancel it from the page. Think twice before listing power.shutdown for a
+# machine you cannot physically reach: nothing here can turn it back on.
+#
+# [[actions]]
+# id = "reboot"
+# label = "Reboot the server"
+# kind = "power.reboot"
+# delay_seconds = 60
+
+# The container kinds each name exactly one Docker container, by its name:
+#   container.start, container.stop, container.restart
+#
+# [[actions]]
+# id = "restart-blog"
+# label = "Restart the blog"
+# kind = "container.restart"
+# container = "blog-web-1"
+
+# A command action runs a command you write here. The page can start it and
+# see whether it worked. It cannot change the command or add to it.
+#
+#   run    The program's absolute path, then each argument as its own element.
+#          No shell is involved: "a; b" is one argument, not two commands.
+#   user   The Unix user it runs as. Required. Use an ordinary user where one
+#          will do.
+#   timeout_seconds
+#          The command is stopped after this long. Default 60, at most 3600.
+#
+# A command that runs as root must be a file only root can change, in
+# directories only root can change, such as /usr/local/bin, and reached
+# through no link that anyone else could repoint. Otherwise the helper
+# refuses to run it. It also cannot be under /home or /root, which the
+# helper's sandbox hides. Only the program is checked, not its arguments:
+# name a script itself as the program, not an interpreter followed by the
+# script, or whoever can write the script decides what runs as root.
+#
+# $ is not accepted in the program or its arguments: systemd would replace
+# $NAME with a variable of its own. Put such a command in a script.
+#
+# Output goes to the journal:  journalctl -u tailcoat-cmd-<id>
+#
+# To make the page ask for a password before running any command action,
+# set one on the server:  sudo tailcoat password set
+#
+# [[actions]]
+# id = "redeploy"
+# label = "Redeploy the site"
+# kind = "command"
+# run = ["/usr/local/bin/redeploy.sh", "--site", "blog"]
+# user = "deploy"
+# timeout_seconds = 300

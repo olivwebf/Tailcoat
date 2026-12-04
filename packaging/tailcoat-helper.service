@@ -1,0 +1,104 @@
+# systemd unit for the Tailcoat action helper.
+#
+# The helper is needed if the config lists actions, or turns on containers,
+# cron entries, the security overview's failed logins or the hardware view's
+# disk health. It runs as root so that it can restart services, and is
+# confined below to that one job. It has no network access at all.
+#
+#   sudo install -m 0755 tailcoat-helper /usr/local/bin/
+#   sudo install -m 0644 tailcoat-helper.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now tailcoat-helper
+#
+# Validated on Ubuntu 26.04 with systemd 259 (see "Tested on" in README.md):
+# with these settings the helper restarted units and containers, ran
+# commands as root and as another user, scheduled and cancelled a reboot,
+# and read Docker, crontabs, failed logins and SMART data. On another
+# distribution, if the helper cannot restart a unit, the first settings to
+# relax, one at a time, are CapabilityBoundingSet and SystemCallFilter.
+#
+# For containers the helper connects to Docker's socket, /var/run/docker.sock.
+# It needs no group for that, being root, and no network: the socket is a
+# file. Whether ProtectSystem=strict leaves the socket usable has not been
+# checked on a real install.
+#
+# With no capabilities the helper reads only what root owns. That covers the
+# record of failed logins (/var/log/btmp) and the system's crontabs, but not
+# a user's own crontab, which belongs to that user. tailcoat-helper-cron.conf
+# is an optional drop-in for that.
+#
+# Disk health is read by smartctl, which the helper does not run itself: the
+# sandbox below has no disks in it (PrivateDevices) and no capability to talk
+# to one. Like a command action, it is started by systemd as a transient unit.
+#
+# A reboot or shutdown is asked of systemd in the same way as a restart of a
+# unit, with "systemctl reboot" or "systemctl poweroff". Whether systemd
+# honours that from inside this sandbox has not been checked on a real
+# install.
+#
+# Command actions are not run inside this sandbox. The helper asks systemd to
+# start each one as its own transient unit (systemd-run), so a command has an
+# ordinary service's view of the system, as the user the config names.
+
+[Unit]
+Description=Tailcoat action helper
+Documentation=https://github.com/olivwebf/tailcoat
+
+[Service]
+ExecStart=/usr/local/bin/tailcoat-helper
+User=root
+# The socket and its directory get this group, which is how the agent, and
+# nobody else, can reach them.
+Group=tailcoat
+Restart=on-failure
+RestartSec=5
+
+# Limits. The helper answers only the agent, a few requests at a time, and
+# what it reads for each is bounded. These are a ceiling over that, in case
+# the agent's account falls into the wrong hands. Commands and smartctl are
+# started by systemd as units of their own and do not count here.
+# On the test server the helper's memory peaked at 17 MiB; these limits have
+# not been reached in testing.
+MemoryMax=512M
+TasksMax=128
+
+RuntimeDirectory=tailcoat-helper
+RuntimeDirectoryMode=0750
+LogsDirectory=tailcoat
+LogsDirectoryMode=0750
+# Where the helper keeps the settings changed from the page, if the config
+# has [page_edits] on. The agent's group may read it; only root may write.
+StateDirectory=tailcoat-helper
+StateDirectoryMode=0750
+UMask=0027
+
+# No network: no interfaces but its own loopback, and only Unix sockets.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+
+# Root in name, with as little of root's power as the job allows. Asking
+# systemd to restart a unit needs no capability: systemd honours the request
+# because of who is asking.
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

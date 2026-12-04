@@ -1,0 +1,52 @@
+name: Release
+
+# Pushing a tag vX.Y.Z makes the release: the tests run, the archives are
+# built from the tagged commit, and they are published with their checksums
+# and that version's section of CHANGELOG.md.
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build and publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      # To create the release and attach its files.
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version: stable
+      - name: The tag names a version this tree knows
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          grep -q "^## $version " CHANGELOG.md || { echo "CHANGELOG.md has no section for $version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Check
+        run: make check
+      - name: Build the archives
+        run: make dist VERSION="$VERSION"
+      - name: Notes from the changelog
+        run: awk -v v="$VERSION" '$1 == "##" { on = ($2 == v) ; next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release create "$TAG" --verify-tag --title "Tailcoat $VERSION" --notes-file "$RUNNER_TEMP/notes.md" \
+            dist/tailcoat-linux-amd64.tar.gz dist/tailcoat-linux-arm64.tar.gz dist/SHA256SUMS
