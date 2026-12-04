@@ -1633,7 +1633,7 @@ function drawNotifications(view) {
       }
       load();
     });
-    let why = 'When an alert fires or resolves. The message is encrypted for this browser and delivered by its maker\'s notification service.';
+    let why = 'Get notified when an alert fires or resolves. Sent encrypted through your browser\'s push service.';
     if (!able) why = 'This browser cannot receive notifications. On an iPhone or iPad, add this page to the Home Screen (Share, then Add to Home Screen) and open it from there.';
     else if (blocked) why = 'Notifications are blocked for this page in the browser\'s settings. Allow them there, then come back.';
 
