@@ -1492,6 +1492,151 @@ function drawProcesses(view) {
 // The settings the config lets the page change. A change makes the agent
 // start over, so the page loses it for a moment and then draws itself
 // again with whatever is now enabled.
+// ---------- Notifications ----------
+
+// A browser hands over its keys, and takes the server's, as URL-safe
+// base64.
+function fromBase64(text) {
+  const raw = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+
+// pushId is the server's name for a subscription: the start of a hash of
+// its address. The address itself is never shown or sent back by the server.
+async function pushId(endpoint) {
+  const sum = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(endpoint));
+  return Array.from(new Uint8Array(sum).slice(0, 8), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function sameBytes(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  return a.every((v, i) => v === b[i]);
+}
+
+// thisBrowser is this browser's subscription, if it has one.
+async function thisBrowser() {
+  try {
+    const reg = await navigator.serviceWorker.getRegistration('/');
+    return reg ? await reg.pushManager.getSubscription() : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function drawNotifications(view) {
+  const body = h('div', {}, h('p', { class: 'muted' }, 'Loading…'));
+  add(view, section('Notifications', null, body));
+  let stopped = false;
+  state.cleanup.push(() => { stopped = true; });
+  const busy = (v) => { for (const b of body.querySelectorAll('button')) b.disabled = v; };
+
+  const turnOn = async (key) => {
+    // The browser asks the person here, and only because they tapped.
+    const answer = await Notification.requestPermission();
+    if (answer !== 'granted') throw new Error('The browser did not allow notifications for this page.');
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    await navigator.serviceWorker.ready;
+    const serverKey = fromBase64(key);
+    let sub = await reg.pushManager.getSubscription();
+    // A subscription made for another key, as after the server's state was
+    // reset, would never be delivered to: start again.
+    if (sub && !(sub.options && sub.options.applicationServerKey &&
+      sameBytes(new Uint8Array(sub.options.applicationServerKey), serverKey))) {
+      await sub.unsubscribe();
+      sub = null;
+    }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: serverKey });
+    const made = sub.toJSON();
+    const keys = made.keys || {};
+    await api('/v1/push/subscribe', { method: 'POST', body: { endpoint: made.endpoint, p256dh: keys.p256dh, auth: keys.auth } });
+  };
+
+  const turnOff = async (sub, id) => {
+    try {
+      await api('/v1/push/devices/' + id + '/remove', { method: 'POST' });
+    } catch (e) {
+      // Already off the server's list is as good as taken off it.
+      if (e.status !== 404) throw e;
+    }
+    try { await sub.unsubscribe(); } catch (e) { /* the server no longer sends to it either way */ }
+  };
+
+  const load = async () => {
+    let r;
+    try { r = await api('/v1/push'); } catch (e) { if (!stopped) fill(body, failure(e)); return; }
+    if (stopped) return;
+    if (!r.may_use) {
+      fill(body, h('div', { class: 'empty' }, 'This account may not turn notifications on. The config file on the server lists who may.'));
+      return;
+    }
+    const able = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
+    const blocked = able && Notification.permission === 'denied';
+    const sub = able && !blocked ? await thisBrowser() : null;
+    const mine = sub ? await pushId(sub.endpoint) : '';
+    if (stopped) return;
+    const on = !!mine && r.devices.some((d) => d.id === mine);
+
+    const toggle = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(on),
+      'aria-label': 'Notifications on this device', title: on ? 'Turn off' : 'Turn on', disabled: !able || blocked });
+    toggle.addEventListener('click', async () => {
+      busy(true);
+      try {
+        if (on) await turnOff(sub, mine);
+        else await turnOn(r.public_key);
+        toast(on ? 'This device no longer receives notifications.' : 'This device will be notified when an alert fires or resolves.', 'ok');
+      } catch (e) {
+        toast(e instanceof ApiError ? e.message : (e && e.message) || 'Notifications could not be turned on in this browser.', 'bad');
+      }
+      load();
+    });
+    let why = 'When an alert fires or resolves. The message is encrypted for this browser and delivered by its maker\'s notification service.';
+    if (!able) why = 'This browser cannot receive notifications. On an iPhone or iPad, add this page to the Home Screen (Share, then Add to Home Screen) and open it from there.';
+    else if (blocked) why = 'Notifications are blocked for this page in the browser\'s settings. Allow them there, then come back.';
+
+    const device = (d) => {
+      const test = h('button', { class: 'btn small', type: 'button' }, 'Send a test');
+      test.addEventListener('click', async () => {
+        busy(true);
+        try {
+          await api('/v1/push/devices/' + d.id + '/test', { method: 'POST', timeout: 20000 });
+          toast('Test sent. It should arrive within a few seconds.', 'ok');
+        } catch (e) {
+          toast(e.message, 'bad');
+        }
+        load();
+      });
+      const remove = h('button', { class: 'btn small', type: 'button' }, 'Remove');
+      remove.addEventListener('click', async () => {
+        const name = d.node || 'this device';
+        const ok = await confirmDialog({ title: 'Stop notifying ' + name + '?', body: 'It can be turned on again from that device.', yes: 'Remove', kind: 'danger' });
+        if (!ok) return;
+        busy(true);
+        try {
+          if (d.id === mine) await turnOff(sub, mine);
+          else await api('/v1/push/devices/' + d.id + '/remove', { method: 'POST' });
+        } catch (e) {
+          toast(e.message, 'bad');
+        }
+        load();
+      });
+      return h('div', { class: 'item' },
+        h('div', { class: 'row between' },
+          h('span', { class: 'title' }, d.node || 'A device', d.id === mine ? [' ', pill('this device')] : null),
+          h('div', { class: 'row' }, test, remove)),
+        h('div', { class: 'muted small' }, d.login || 'A tagged device', ' · turned on ', timeEl(d.added)));
+    };
+
+    fill(body,
+      h('div', { class: 'card' }, h('div', { class: 'list' },
+        h('div', { class: 'item' }, h('div', { class: 'row between' },
+          h('div', {}, h('div', { class: 'title' }, 'Notify this device'), h('div', { class: 'muted small' }, why)),
+          toggle)),
+        r.devices.map(device))),
+      has('alerts') ? null : h('p', { class: 'muted small' }, 'There are no alert rules yet, so there is nothing to be notified of.'));
+  };
+  load();
+}
+
 function drawSettings(view) {
   // How the page looks is this browser's own choice, and is always here.
   // The rest is the server's, and is here if the config allows it.
@@ -1507,6 +1652,7 @@ function drawSettings(view) {
       h('div', {}, h('div', { class: 'title' }, 'Light or dark'),
         h('div', { class: 'muted small' }, 'Kept in this browser only.')),
       looks))))));
+  if (has('push')) drawNotifications(view);
   if (!has('settings')) {
     add(view, section('Server settings', null, h('div', { class: 'empty' },
       'Nothing else can be changed from the page. To allow it, turn on [page_edits] in the config file on the server.')));

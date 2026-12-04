@@ -61,7 +61,8 @@ var PageID = sync.OnceValue(func() string {
 	return base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:12])
 })
 
-// Handler serves the page at /, its files at /static/, and api at /v1/.
+// Handler serves the page at /, its files at /static/, the service worker
+// at /sw.js, and api at /v1/.
 // Anything else is not found.
 func Handler(api http.Handler) http.Handler {
 	files := map[string]file{}
@@ -94,10 +95,16 @@ func Handler(api http.Handler) http.Handler {
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		serve(w, r, files["index.html"])
 	})
+	// The service worker that shows notifications. A browser lets a
+	// worker act for the pages at and below its own path, so it is
+	// served from the top, and from there only.
+	mux.HandleFunc("GET /sw.js", func(w http.ResponseWriter, r *http.Request) {
+		serve(w, r, files["sw.js"])
+	})
 	mux.HandleFunc("GET /static/{name}", func(w http.ResponseWriter, r *http.Request) {
 		name := r.PathValue("name")
 		f, ok := files[name]
-		if !ok || name == "index.html" {
+		if !ok || name == "index.html" || name == "sw.js" {
 			notFound(w)
 			return
 		}

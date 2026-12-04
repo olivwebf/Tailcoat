@@ -83,6 +83,21 @@ type ruleState struct {
 	noData  bool
 }
 
+// Change is a rule starting or stopping to fire.
+type Change struct {
+	Rule config.Alert
+	// Fired is true when the rule started firing, false when it resolved.
+	Fired bool
+	At    time.Time
+	// Value is the figure that was compared with the threshold, for a
+	// rule that has one, and Subject what it belongs to when the rule
+	// covers several things. HasValue is false for a rule with no
+	// threshold.
+	Value    float64
+	HasValue bool
+	Subject  string
+}
+
 // SnapshotSource supplies statistics. *sysinfo.Sampler implements it.
 type SnapshotSource interface {
 	Snapshot() (sysinfo.Snapshot, error)
@@ -133,6 +148,9 @@ type Engine struct {
 	Hardware   HardwareSource
 	// Events may be nil.
 	Events *events.Log
+	// Notify, if set, is told each time a rule starts or stops firing.
+	// It must not wait: it is called between evaluations.
+	Notify func(Change)
 	// Path is where rule states are saved. Empty means memory only.
 	Path string
 	Log  *slog.Logger
@@ -295,6 +313,7 @@ func (e *Engine) Check(ctx context.Context) {
 	reading := e.read(ctx)
 	now := e.Now()
 
+	var changes []Change
 	e.mu.Lock()
 	for _, rule := range e.Rules {
 		st := e.states[rule.ID]
@@ -349,8 +368,14 @@ func (e *Engine) Check(ctx context.Context) {
 		if e.Events != nil {
 			e.Events.Add(events.Event{Time: now, Kind: kind, Severity: sev, AlertID: rule.ID, Unit: rule.Unit})
 		}
+		changes = append(changes, Change{Rule: rule, Fired: fired, At: now, Value: st.value, HasValue: rule.Above != nil, Subject: st.subject})
 	}
 	e.mu.Unlock()
+	if e.Notify != nil {
+		for _, c := range changes {
+			e.Notify(c)
+		}
+	}
 }
 
 // Current returns every rule with its state, in config order.

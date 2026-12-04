@@ -46,15 +46,7 @@ func (p PageEdits) MayEdit(login string) bool {
 	if !p.Enabled {
 		return false
 	}
-	if len(p.Logins) == 0 {
-		return true
-	}
-	for _, l := range p.Logins {
-		if login != "" && strings.EqualFold(l, login) {
-			return true
-		}
-	}
-	return false
+	return loginAllowed(p.Logins, login)
 }
 
 // Section is a part of the page that can be turned on or off.
@@ -330,18 +322,7 @@ func (c Config) validatePageEdits(add func(format string, args ...any)) {
 	if c.PageEdits.Actions && !c.PageEdits.Enabled {
 		add("page_edits.actions: has no effect unless enabled = true")
 	}
-	if len(c.PageEdits.Logins) > MaxEditLogins {
-		add("page_edits.logins: at most %d entries", MaxEditLogins)
-	}
-	for i, l := range c.PageEdits.Logins {
-		ok := l != "" && len(l) <= MaxEditLoginLen
-		for _, r := range l {
-			ok = ok && r > 0x20 && r < 0x7f
-		}
-		if !ok {
-			add("page_edits.logins[%d]: must be a Tailscale login such as alice@example.com", i)
-		}
-	}
+	checkLogins("page_edits.logins", c.PageEdits.Logins, add)
 }
 
 // NewID makes an ID for an entry added from the page, from its label: the

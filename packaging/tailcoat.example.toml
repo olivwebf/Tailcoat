@@ -209,7 +209,7 @@ enabled = true
 
 # Alerts are rules the agent checks continuously. The page shows which are
 # firing, and the timeline records each time one fires or resolves. Nothing
-# is sent anywhere: the agent makes no connections of its own for alerts.
+# is sent anywhere unless [notifications], at the end of this file, is on.
 #
 #   kind    disk.used_percent    how full a disk is; add mount = "/home" to
 #                                name one, or leave it out to cover them all
@@ -300,3 +300,27 @@ enabled = true
 # run = ["/usr/local/bin/redeploy.sh", "--site", "blog"]
 # user = "deploy"
 # timeout_seconds = 300
+
+# Notifications: with this on, a phone or computer on your tailnet can ask,
+# on the page's Settings, to be notified when an alert fires or resolves.
+# Nothing else is ever sent.
+#
+# This is the one setting that makes the agent connect to the internet for
+# you. A notification reaches a browser through its maker's own service
+# (Apple's, Google's, Mozilla's or Microsoft's), and the agent connects to
+# those and to nothing else for this. Each message is encrypted for the
+# browser that asked: the service can see that this server sent something,
+# and when, but not what. There is no account to create and no other app.
+#
+# On an iPhone or iPad, add the page to the Home Screen first and open it
+# from there; Apple delivers notifications only to a page installed that way.
+#
+#   logins   if set, only these Tailscale accounts can turn notifications on
+#            for a device, and see and remove the devices that have. If
+#            omitted, any tailnet device can.
+#
+# The devices are kept in /var/lib/tailcoat/push.json. Delete that file to
+# forget them all.
+[notifications]
+enabled = false
+# logins = ["you@example.com"]

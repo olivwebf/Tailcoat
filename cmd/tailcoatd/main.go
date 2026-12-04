@@ -29,6 +29,7 @@ import (
 	"github.com/olivwebf/tailcoat/internal/jobs"
 	"github.com/olivwebf/tailcoat/internal/logs"
 	"github.com/olivwebf/tailcoat/internal/processes"
+	"github.com/olivwebf/tailcoat/internal/push"
 	"github.com/olivwebf/tailcoat/internal/security"
 	"github.com/olivwebf/tailcoat/internal/services"
 	"github.com/olivwebf/tailcoat/internal/sysinfo"
@@ -149,6 +150,13 @@ func checkConfig(opts options, log *slog.Logger) int {
 		if cfg.EditsProblem != "" {
 			fmt.Fprintln(os.Stderr, "warning: the settings changed from the page cannot be used and are being ignored: "+cfg.EditsProblem)
 		}
+	}
+	if cfg.Notifications.Enabled {
+		who := "any device on the tailnet"
+		if n := len(cfg.Notifications.Logins); n > 0 {
+			who = fmt.Sprintf("a device of %d login(s)", n)
+		}
+		fmt.Printf("notifications are on: %s may ask to be notified of alerts, and the agent then connects to that browser's push service\n", who)
 	}
 	for _, w := range programWarnings(cfg.Actions, helper.RunsAsRoot, helper.CheckRootProgram) {
 		fmt.Fprintln(os.Stderr, "warning: "+w)
@@ -374,8 +382,9 @@ func run(cfg config.Config, opts options, log *slog.Logger) error {
 			go reader.Run(ctx)
 		}
 	}
-	// Health checks: the agent's only outbound traffic, to local
-	// addresses and, for certificate checks, to the hosts the owner names.
+	// Health checks: outbound traffic to local addresses and, for
+	// certificate checks, to the hosts the owner names. The only other
+	// is notifications, further down, if the config turns them on.
 	var checkRunner *checks.Runner
 	if len(cfg.Checks) > 0 {
 		checkRunner = checks.NewRunner(cfg.Checks, log)
@@ -399,8 +408,35 @@ func run(cfg config.Config, opts options, log *slog.Logger) error {
 	if info, err := os.Stat(opts.configPath); holdsSecrets && err == nil && info.Mode().Perm()&0o004 != 0 {
 		log.Warn("every user on this server can read the config, which holds the commands that actions run; make it mode 0640 with group tailcoat")
 	}
+	// Notifications: browsers that asked are told when an alert fires or
+	// resolves, through their own push services. Only if the config says
+	// so; otherwise nothing is sent anywhere.
+	var notifier *push.Sender
+	if cfg.Notifications.Enabled {
+		store, err := push.Open(push.Path(opts.stateDir), log)
+		if err != nil {
+			log.Error("notifications are unavailable", "err", err)
+		} else {
+			notifier = &push.Sender{Store: store, Log: log}
+			src.Push = &api.Push{Config: cfg.Notifications, Store: store, Sender: notifier, Hostname: func() string { return hostname(sampler) }}
+			pushDone := make(chan struct{})
+			go func() {
+				defer close(pushDone)
+				notifier.Run(ctx)
+			}()
+			defer func() {
+				select {
+				case <-pushDone:
+				case <-time.After(10 * time.Second):
+					log.Warn("notifications still waiting were not sent in time")
+				}
+			}()
+			log.Info("notifications enabled", "devices", len(store.List()), "logins", len(cfg.Notifications.Logins))
+		}
+	}
+
 	// Alerts: the owner's rules, checked around the clock and shown on
-	// the page. Nothing is sent anywhere.
+	// the page.
 	if len(cfg.Alerts) > 0 {
 		engine := &alerts.Engine{
 			Rules:  cfg.Alerts,
@@ -426,6 +462,9 @@ func run(cfg config.Config, opts options, log *slog.Logger) error {
 		}
 		if hardwareStates != nil {
 			engine.Hardware = hardwareStates
+		}
+		if notifier != nil {
+			engine.Notify = func(c alerts.Change) { notifier.Notify(alertMessage(hostname(sampler), c)) }
 		}
 		src.Alerts = engine
 		alertCtx, stopAlerts := context.WithCancel(context.Background())

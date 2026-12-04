@@ -39,7 +39,8 @@ enable it in the config.
 | **Containers** | Docker containers with state, health, CPU and memory, grouped by Compose project. |
 | **Logs** | Files, journal units and containers you list, with filtering, a live tail and a download. |
 | **Actions** | Buttons you define in advance: act on one systemd unit or one container, run one command you wrote, reboot or shut down after a delay. |
-| **Alerts** and **Timeline** | Rules for disks, memory, CPU, services, containers, jobs and more, and a record of what happened and when. Nothing is sent anywhere. |
+| **Alerts** and **Timeline** | Rules for disks, memory, CPU, services, containers, jobs and more, and a record of what happened and when. |
+| **Notifications** | Optional. A phone or browser on the tailnet can ask to be told when an alert fires or resolves, by ordinary browser notifications: no account, no other app, and the message is encrypted for that browser. Off until you turn on `[notifications]`. |
 | **Jobs** and **Checks** | systemd timers, cron entries, scheduled jobs that report their result, and health checks of local URLs, ports and TLS certificates. |
 | **Updates**, **Security**, **Hardware**, **Processes** | Pending package updates (apt), logins and listening ports, temperatures and disk health, and the heaviest processes. |
 | **Settings** | Light or dark. If you allow it with `[page_edits]`: turn sections on and off and add alert rules, logs and (with a password) actions from the page. |
@@ -308,6 +309,8 @@ If the agent cannot serve the page, it logs the reason and keeps retrying.
 | The browser cannot connect | Open the page from another tailnet device, by its full `ts.net` name and port. Connections from the server itself, by IP address or by a short name are refused by design. |
 | A section is missing from the page | It is not enabled in the config, or the helper is not running. |
 | Actions return "the helper is not running" | `sudo systemctl status tailcoat-helper`. |
+| An iPhone or iPad cannot turn notifications on | Add the page to the Home Screen (Share, then Add to Home Screen) and open it from there. Apple delivers notifications only to a page installed that way. |
+| A test notification "could not be sent" | The server could not reach the browser's notification service. It needs outbound HTTPS to Apple, Google, Mozilla or Microsoft, depending on the browser. |
 | A log shows "cannot be read right now" | The file is missing or the `tailcoat` user cannot read it. On Debian and Ubuntu the agent reads `/var/log` through the `adm` group. |
 
 ## Upgrading and uninstalling

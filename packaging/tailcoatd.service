@@ -27,9 +27,8 @@
 # config lists. To narrow that, allow port 7443 on this machine only from
 # your own devices in the tailnet's access rules.
 #
-# The config is readable by root and the agent, not by every user: it can
-# hold the address and token alerts are sent to, and it says what each
-# command action runs, which the page is never told.
+# The config is readable by root and the agent, not by every user: it says
+# what each command action runs, which the page is never told.
 #
 # The agent reads logs through two groups: adm for files under /var/log, and
 # systemd-journal for the journal. A unit fails to start if a group it names

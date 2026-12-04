@@ -26,6 +26,9 @@ root on someone's server.
    - set `actions = true` under `[page_edits]`, which lets the page, with
      the server's password, add actions including commands that run as
      root,
+   - enable `[notifications]`, which makes the agent connect out to the
+     browser makers' push services (Apple, Google, Mozilla, Microsoft) each
+     time an alert fires or resolves,
    - set, change or clear the server's password (`tailcoat password`).
      Only the owner should type it: do not choose one for them, and do not
      ask them to tell you theirs,

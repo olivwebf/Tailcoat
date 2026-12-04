@@ -31,6 +31,10 @@ The [security model](docs/security.md) is the full description. In short, these 
   something that is not a configured action, reading a file or a log that is
   not listed, passing a command, a path or an argument of its own, or
   changing a setting when `[page_edits]` does not let it.
+- **Using notifications to reach somewhere else.** A device subscribing with
+  an address that makes the agent connect to this machine, the local network,
+  the tailnet, or any host that is not a browser's push service; or anyone
+  but the subscribed browser being able to read a notification.
 - **Getting past the password**: running a command action or adding an action
   without it once one is set, guessing at it faster than the limit allows, or
   guessing without the attempts being recorded.
@@ -64,6 +68,9 @@ These are by design, and are not vulnerabilities:
   command's program file is checked; its arguments and anything it reads are
   not.
 - **Secrets in logs.** A listed log is shown as it is.
+- **What a push service learns.** With `[notifications]` on, the browser
+  makers' push services see that this server sent a message to a device, and
+  when. They cannot read it.
 - **tailscaled and the Tailscale coordination server** are trusted to say
   truthfully who a connection comes from.
 
