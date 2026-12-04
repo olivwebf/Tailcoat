@@ -77,6 +77,9 @@ type Sources struct {
 	Processes ProcessSource
 	// Settings is nil unless the config lets the page change settings.
 	Settings *Settings
+	// Servers are the other machines running Tailcoat that the config
+	// has the page link to.
+	Servers []ServerLink
 	// Push is nil unless the config lets browsers ask for notifications.
 	Push *Push
 }
@@ -91,6 +94,17 @@ type Info struct {
 	// from other code reloads.
 	Page string    `json:"page,omitempty"`
 	You  *PeerInfo `json:"you,omitempty"`
+	// Servers are other machines that run Tailcoat, for the page to link
+	// to. They come from the config file and nowhere else.
+	Servers []ServerLink `json:"servers,omitempty"`
+}
+
+// ServerLink is another machine's Tailcoat page: a name and its address,
+// which is https, a ts.net name and perhaps a port, as config.Server
+// requires.
+type ServerLink struct {
+	Label string `json:"label"`
+	URL   string `json:"url"`
 }
 
 // PeerInfo tells the page who the agent takes it to be.
@@ -199,6 +213,7 @@ func NewHandler(src Sources, log *slog.Logger) http.Handler {
 			Hostname:     host.Hostname,
 			Capabilities: capabilities,
 			Page:         src.Page,
+			Servers:      src.Servers,
 		}
 		if p, ok := tailnet.PeerFrom(r.Context()); ok {
 			info.You = &PeerInfo{Login: p.Login, Name: p.Name, Node: p.Node}

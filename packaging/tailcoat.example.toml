@@ -36,6 +36,19 @@ port = 7443
 # view = ["you@example.com", "partner@example.com"]
 # actions = ["you@example.com"]
 
+# Other servers that run Tailcoat. The page shows them under this server's
+# name, so that you can go from one to the next. They are links and nothing
+# more: this server never contacts the others, and each still serves only
+# itself, to whoever its own config allows. The same list can go in every
+# server's config; a server leaves itself out.
+#
+#   url   the other page's address: https, the machine's full ts.net name,
+#         and the port unless it is 443. Nothing else is accepted.
+#
+# [[servers]]
+# label = "nas"
+# url = "https://nas.example-name.ts.net:7443"
+
 [services]
 # Units whose state the page may show.
 watch = ["apache2.service", "myapp.service"]

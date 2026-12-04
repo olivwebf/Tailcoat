@@ -185,3 +185,47 @@ func TestTheTwoDarkThemesAreTheSame(t *testing.T) {
 		t.Errorf("the dark themes differ:\n%s\n\n%s", strings.Join(device, "\n"), strings.Join(chosen, "\n"))
 	}
 }
+
+// The page links to other servers' pages, and to nothing else outside
+// itself. The form such a link may take is written twice, here in the page
+// and in internal/config for the config file; this holds the page's copy to
+// the same cases.
+func TestThePageLinksOnlyToOtherTailcoatPages(t *testing.T) {
+	js, err := static.ReadFile("static/app.js")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := regexp.MustCompile(`(?m)^const OTHER_SERVER = /(.+)/;$`).FindSubmatch(js)
+	if m == nil {
+		t.Fatal("app.js no longer says what a link to another server looks like")
+	}
+	link, err := regexp.Compile(strings.ReplaceAll(string(m[1]), `\/`, `/`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, good := range []string{"https://nas.example-name.ts.net/", "https://nas.example-name.ts.net:7443/", "https://a.b.ts.net:65535/"} {
+		if !link.MatchString(good) {
+			t.Errorf("%s is refused", good)
+		}
+	}
+	for _, bad := range []string{
+		"https://nas.example-name.ts.net", "http://nas.example-name.ts.net/", "https://example.com/", "https://ts.net/",
+		"https://nas.example-name.ts.net.evil.example/", "https://evil.example/nas.example-name.ts.net/",
+		"https://nas.example-name.ts.net@evil.example/", "https://evil.example@nas.example-name.ts.net/",
+		"https://nas.example-name.ts.net/x", "https://nas.example-name.ts.net/#/actions", "https://nas.example-name.ts.net:0/",
+		"https://nas.example-name.ts.net:999999/", "https://NAS.example-name.ts.net/", "javascript:alert(1)",
+		"javascript://nas.example-name.ts.net/%0aalert(1)/", "data:text/html,x/", "//nas.example-name.ts.net/", "#/actions",
+		"https://nas.example-name.ts.net/\n", " https://nas.example-name.ts.net/",
+	} {
+		if link.MatchString(bad) {
+			t.Errorf("%q would be made a link", bad)
+		}
+	}
+	// h() is the one place an href is set, and it sets rel on these.
+	if n := strings.Count(string(js), "setAttribute('href'"); n != 1 {
+		t.Errorf("href is set in %d places", n)
+	}
+	if !strings.Contains(string(js), "el.setAttribute('rel', 'noopener noreferrer')") {
+		t.Error("a link to another server no longer withholds where it came from")
+	}
+}
