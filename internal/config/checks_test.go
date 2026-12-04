@@ -206,6 +206,15 @@ func TestHardwareSection(t *testing.T) {
 	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "[hardware]") {
 		t.Errorf("disk alert with hardware off: %v", err)
 	}
+	c.Alerts = []Alert{{ID: "raid", Label: "R", Kind: AlertStorage}}
+	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "[hardware]") {
+		t.Errorf("storage alert with hardware off: %v", err)
+	}
+	c.Hardware.Enabled = true
+	if err := c.Validate(); err != nil {
+		t.Errorf("storage alert: %v", err)
+	}
+	c.Hardware.Enabled = false
 	c.Alerts = []Alert{{ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(85)}}
 	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "[hardware]") {
 		t.Errorf("temperature alert with hardware off: %v", err)
@@ -222,17 +231,21 @@ func TestHardwareSection(t *testing.T) {
 		}
 	}
 	for name, a := range map[string]Alert{
-		"no threshold":          {ID: "hot", Label: "H", Kind: AlertTemperature},
-		"zero":                  {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(0)},
-		"negative":              {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(-5)},
-		"hotter than the sun":   {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(151)},
-		"not a number":          {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(math.NaN())},
-		"infinite":              {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(math.Inf(1))},
-		"a mount":               {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(85), Mount: "/"},
-		"disk with a threshold": {ID: "disk", Label: "D", Kind: AlertDiskFailing, Above: f(1)},
-		"disk with a unit":      {ID: "disk", Label: "D", Kind: AlertDiskFailing, Unit: "web.service"},
-		"disk with a mount":     {ID: "disk", Label: "D", Kind: AlertDiskFailing, Mount: "/"},
-		"disk with a container": {ID: "disk", Label: "D", Kind: AlertDiskFailing, Container: "web"},
+		"no threshold":             {ID: "hot", Label: "H", Kind: AlertTemperature},
+		"zero":                     {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(0)},
+		"negative":                 {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(-5)},
+		"hotter than the sun":      {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(151)},
+		"not a number":             {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(math.NaN())},
+		"infinite":                 {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(math.Inf(1))},
+		"a mount":                  {ID: "hot", Label: "H", Kind: AlertTemperature, Above: f(85), Mount: "/"},
+		"disk with a threshold":    {ID: "disk", Label: "D", Kind: AlertDiskFailing, Above: f(1)},
+		"disk with a unit":         {ID: "disk", Label: "D", Kind: AlertDiskFailing, Unit: "web.service"},
+		"disk with a mount":        {ID: "disk", Label: "D", Kind: AlertDiskFailing, Mount: "/"},
+		"disk with a container":    {ID: "disk", Label: "D", Kind: AlertDiskFailing, Container: "web"},
+		"storage with a threshold": {ID: "raid", Label: "R", Kind: AlertStorage, Above: f(1)},
+		"storage with a mount":     {ID: "raid", Label: "R", Kind: AlertStorage, Mount: "/"},
+		"storage with a unit":      {ID: "raid", Label: "R", Kind: AlertStorage, Unit: "md0.service"},
+		"storage with a job":       {ID: "raid", Label: "R", Kind: AlertStorage, Job: "scrub"},
 	} {
 		c.Alerts = []Alert{a}
 		if err := c.Validate(); err == nil {

@@ -254,6 +254,10 @@ enabled = true
 #           disk.failing           a disk reports that it is failing; takes
 #                                  nothing else; needs [hardware] on. If you
 #                                  set up one alert, make it this one.
+#           storage.degraded       a software RAID array, a ZFS pool or a
+#                                  Btrfs filesystem on several devices has
+#                                  lost a device or failed; takes nothing
+#                                  else; needs [hardware] on
 #           temperature.celsius    the hottest sensor; needs [hardware] on
 #   above   the threshold
 #   for_seconds

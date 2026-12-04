@@ -50,6 +50,10 @@ const (
 	// AlertDiskFailing is true while any disk reports that it is
 	// failing. It takes nothing else.
 	AlertDiskFailing = "disk.failing"
+	// AlertStorage is true while a software RAID array, a ZFS pool or a
+	// Btrfs filesystem on several devices is degraded or failed. It
+	// takes nothing else.
+	AlertStorage = "storage.degraded"
 	// AlertTemperature is the hottest reading of any temperature sensor,
 	// in degrees Celsius.
 	AlertTemperature = "temperature.celsius"
@@ -63,7 +67,7 @@ const MaxAlertCelsius = 150
 // true or false, with no figure to compare.
 func thresholdless(kind string) bool {
 	return kind == AlertService || kind == AlertContainer || kind == AlertJobFailed || kind == AlertJobMissed || kind == AlertCheck ||
-		kind == AlertSecurityUpdates || kind == AlertReboot || kind == AlertDiskFailing
+		kind == AlertSecurityUpdates || kind == AlertReboot || kind == AlertDiskFailing || kind == AlertStorage
 }
 
 // Alert is one rule the agent checks around the clock.
@@ -90,7 +94,7 @@ type Alert struct {
 var (
 	alertKinds = map[string]bool{AlertDisk: true, AlertMemory: true, AlertSwap: true, AlertCPU: true, AlertLoad: true, AlertService: true,
 		AlertContainer: true, AlertJobFailed: true, AlertJobMissed: true, AlertCheck: true, AlertSecurityUpdates: true, AlertReboot: true,
-		AlertDiskFailing: true, AlertTemperature: true}
+		AlertDiskFailing: true, AlertStorage: true, AlertTemperature: true}
 )
 
 // validateAlerts checks [[alerts]].
@@ -119,8 +123,8 @@ func (c Config) validateAlerts(add func(format string, args ...any)) {
 			add("%s.for_seconds: must be between 0 and %d", field, MaxAlertForSeconds)
 		}
 		if !alertKinds[a.Kind] {
-			add("%s.kind: must be one of %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s", field, AlertDisk, AlertMemory, AlertSwap, AlertCPU, AlertLoad, AlertService,
-				AlertContainer, AlertJobFailed, AlertJobMissed, AlertCheck, AlertSecurityUpdates, AlertReboot, AlertDiskFailing, AlertTemperature)
+			add("%s.kind: must be one of %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s", field, AlertDisk, AlertMemory, AlertSwap, AlertCPU, AlertLoad, AlertService,
+				AlertContainer, AlertJobFailed, AlertJobMissed, AlertCheck, AlertSecurityUpdates, AlertReboot, AlertDiskFailing, AlertStorage, AlertTemperature)
 			continue
 		}
 		// A setting that belongs to another kind is a mistake worth
@@ -143,11 +147,11 @@ func (c Config) validateAlerts(add func(format string, args ...any)) {
 		if thresholdless(a.Kind) && a.Above != nil {
 			add("%s.above: a %s alert has no threshold", field, a.Kind)
 		}
-		if (a.Kind == AlertDiskFailing || a.Kind == AlertTemperature) && !c.Hardware.Enabled {
+		if (a.Kind == AlertDiskFailing || a.Kind == AlertStorage || a.Kind == AlertTemperature) && !c.Hardware.Enabled {
 			add("%s.kind: needs [hardware] enabled = true", field)
 		}
 		switch a.Kind {
-		case AlertDiskFailing:
+		case AlertDiskFailing, AlertStorage:
 			continue
 		case AlertSecurityUpdates, AlertReboot:
 			if !c.Updates.Enabled {

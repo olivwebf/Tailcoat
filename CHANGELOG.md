@@ -17,6 +17,11 @@ change the config file or the page's API.
   tailnet can do both, as before.
 - `[[servers]]` in the config lists other machines that run Tailcoat, and the
   page links to them under the server's name.
+- The Hardware page lists software RAID arrays, ZFS pools and Btrfs
+  filesystems that span several devices, with whether each has all its
+  devices. A new alert kind, `storage.degraded`, fires when one has lost a
+  device or failed. Read from `/sys` and `/proc` by the agent; nothing is
+  run and nothing needs root.
 - The page has PNG icons, for a phone's Home Screen and for notifications.
 
 ## 0.1.0 - 2026-12-04

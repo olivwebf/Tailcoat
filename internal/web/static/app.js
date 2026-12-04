@@ -430,7 +430,7 @@ function every(msec, fn) {
 const PAGES = [
   { group: 'Server', id: 'overview', title: 'Overview', cap: 'system', draw: drawOverview },
   { group: 'Server', id: 'history', about: 'CPU, memory, network and disk use over time.', title: 'History', cap: 'history', draw: drawHistory },
-  { group: 'Server', id: 'hardware', about: 'Disk health, temperatures and fans.', title: 'Hardware', cap: 'hardware', draw: drawHardware },
+  { group: 'Server', id: 'hardware', about: 'Disk health, arrays, temperatures and fans.', title: 'Hardware', cap: 'hardware', draw: drawHardware },
   { group: 'Server', id: 'processes', about: 'The processes using the most CPU and memory.', title: 'Processes', cap: 'processes', draw: drawProcesses },
   { group: 'Workloads', id: 'services', about: 'The systemd units listed in the config.', title: 'Services', cap: 'services', draw: drawServices },
   { group: 'Workloads', id: 'containers', about: 'Every Docker container on this server.', title: 'Containers', cap: 'containers', draw: drawContainers },
@@ -1441,7 +1441,7 @@ function drawHardware(view) {
   every(15000, async () => {
     let r;
     try { r = await api('/v1/hardware'); } catch (e) { fill(body, failure(e)); return; }
-    const temps = r.temperatures || [], fans = r.fans || [];
+    const temps = r.temperatures || [], fans = r.fans || [], arrays = r.arrays || [];
     fill(body,
       section('Disks', r.health_checked_at ? h('span', { class: 'muted small' }, 'asked ', timeEl(r.health_checked_at)) : null,
         r.disks_known ? null : unknown('which disks there are'),
@@ -1471,6 +1471,23 @@ function drawHardware(view) {
             ]));
         })),
         h('p', { class: 'muted small' }, '“Passed” means the disk has not said it is failing. Disks can fail without warning.')),
+      arrays.length ? section('Arrays and pools', null,
+        arrays.some((a) => a.state === 'failed') ? note('An array or pool has failed and is not serving its data.', 'bad')
+          : arrays.some((a) => a.state === 'degraded') ? note('An array or pool is degraded: it still works, but another failure may lose data. Replace the missing device.', 'warn') : null,
+        table(['Name', 'Type', 'State', 'Devices', 'Detail'], arrays.map((a) => {
+          const detail = [];
+          if (a.activity) detail.push(a.activity + (a.progress_percent !== undefined ? ' ' + pct(a.progress_percent, 1) : ''));
+          if (a.errors) detail.push(plural(a.errors, 'error') + ' counted');
+          const odd = (a.members || []).filter((m) => m.state !== 'in_sync');
+          if (odd.length) detail.push(odd.map((m) => m.name + ' ' + m.state.replace(/_/g, ' ')).join(', '));
+          return [
+            [h('div', { class: 'mono' }, a.name), a.detail ? h('div', { class: 'muted small' }, a.detail) : null],
+            h('span', {}, { md: 'RAID', zfs: 'ZFS', btrfs: 'Btrfs' }[a.kind] || a.kind, a.level ? h('span', { class: 'muted small' }, ' ' + a.level) : null),
+            pill(a.state, { healthy: 'ok', degraded: 'warn', failed: 'bad' }[a.state] || ''),
+            a.devices ? (a.missing ? (a.devices - a.missing) + ' of ' + a.devices : String(a.devices)) : (a.missing ? a.missing + ' missing' : ''),
+            h('span', { class: 'muted' }, detail.join(' · ')),
+          ];
+        }))) : null,
       section('Temperatures', null, r.sensors_known ? (temps.length ? h('div', { class: 'card' }, h('div', { class: 'list' }, temps.map((t) => {
         const limit = t.max_celsius || t.critical_celsius || 100;
         return h('div', { class: 'item meter three' }, h('span', {}, t.label || t.chip, ' ', h('span', { class: 'muted small' }, t.label ? t.chip : '')),

@@ -48,7 +48,7 @@ func TestHardware(t *testing.T) {
 	body := strings.TrimSpace(do(t, h, "GET", "/v1/hardware?disk=sdb&path=/dev/sdb").Body.String())
 	want := `{"temperatures":[{"chip":"coretemp","label":"Package id 0","celsius":45.5,"max_celsius":80}],"fans":[{"chip":"nct6775","rpm":1180}],"sensors_known":true,` +
 		`"disks":[{"name":"sda","kind":"hdd","model":"WDC WD40EFRX","size_bytes":4000787030016,"health":"passed","temperature_celsius":31}],` +
-		`"disks_known":true,"health_known":true,"health_checked_at":"2026-11-24T12:00:00Z"}`
+		`"disks_known":true,"health_known":true,"health_checked_at":"2026-11-24T12:00:00Z","arrays":[]}`
 	if body != want {
 		t.Errorf("body = %s\nwant   %s", body, want)
 	}
@@ -63,7 +63,7 @@ func TestHardware(t *testing.T) {
 		"no poller":      {Sensors: sensors, ListDisks: list},
 	} {
 		body := do(t, NewHandler(Sources{System: goodSystem(), Hardware: src}, quietLogger()), "GET", "/v1/hardware").Body.String()
-		if !strings.Contains(body, `"disks":[{"name":"sda","kind":"hdd","size_bytes":4000787030016,"health":"unknown"}],"disks_known":true,"health_known":false}`) {
+		if !strings.Contains(body, `"disks":[{"name":"sda","kind":"hdd","size_bytes":4000787030016,"health":"unknown"}],"disks_known":true,"health_known":false,"arrays":[]}`) {
 			t.Errorf("%s: %s", name, body)
 		}
 	}
@@ -71,8 +71,17 @@ func TestHardware(t *testing.T) {
 	none := &HardwareSource{Sensors: fakeSensors{Temperatures: []hardware.Temperature{}, Fans: []hardware.Fan{}},
 		ListDisks: func() ([]hardware.Disk, bool) { return []hardware.Disk{}, false }}
 	body = strings.TrimSpace(do(t, NewHandler(Sources{System: goodSystem(), Hardware: none}, quietLogger()), "GET", "/v1/hardware").Body.String())
-	if body != `{"temperatures":[],"fans":[],"sensors_known":false,"disks":[],"disks_known":false,"health_known":false}` {
+	if body != `{"temperatures":[],"fans":[],"sensors_known":false,"disks":[],"disks_known":false,"health_known":false,"arrays":[]}` {
 		t.Errorf("nothing readable: %s", body)
+	}
+	// Arrays and pools are passed on as they were read.
+	p := 42.5
+	none.Arrays = fakeArrays{{Kind: hardware.ArrayMD, Name: "md0", Level: "raid1", State: hardware.ArrayDegraded, Detail: "clean", Devices: 2, Missing: 1,
+		Activity: "recover", ProgressPercent: &p, Members: []hardware.ArrayMember{{Name: "sda1", State: "in_sync"}}}}
+	body = do(t, NewHandler(Sources{System: goodSystem(), Hardware: none}, quietLogger()), "GET", "/v1/hardware").Body.String()
+	if !strings.Contains(body, `"arrays":[{"kind":"md","name":"md0","level":"raid1","state":"degraded","detail":"clean","devices":2,"missing":1,`+
+		`"activity":"recover","progress_percent":42.5,"members":[{"name":"sda1","state":"in_sync"}]}]`) {
+		t.Errorf("arrays: %s", body)
 	}
 	if rec := do(t, NewHandler(Sources{System: goodSystem()}, quietLogger()), "GET", "/v1/hardware"); rec.Code != http.StatusNotFound {
 		t.Errorf("with hardware off: %d", rec.Code)
@@ -104,3 +113,7 @@ func TestHelperDisks(t *testing.T) {
 		}
 	}
 }
+
+type fakeArrays []hardware.Array
+
+func (f fakeArrays) Current() []hardware.Array { return f }

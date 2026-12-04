@@ -165,6 +165,7 @@ func alertKinds(c config.Config) []AlertKind {
 		{Kind: config.AlertLoad, Label: "The load is high", Needs: "above", Measure: "per core"},
 		{Kind: config.AlertTemperature, Label: "The machine is hot", Needs: "above", Measure: "°C", Unavailable: hardware},
 		{Kind: config.AlertDiskFailing, Label: "A disk reports that it is failing", Unavailable: hardware},
+		{Kind: config.AlertStorage, Label: "A RAID array or storage pool is degraded", Unavailable: hardware},
 		{Kind: config.AlertService, Label: "A watched service is not running", Needs: "unit",
 			Unavailable: map[bool]string{true: "The config file's services.watch lists no units."}[len(c.Services.Watch) == 0]},
 		{Kind: config.AlertContainer, Label: "A container is not running", Needs: "container", Unavailable: needs(c.Containers.Enabled, "Containers")},

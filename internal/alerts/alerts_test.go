@@ -416,6 +416,38 @@ type fakeHardware struct{ state HardwareState }
 
 func (f *fakeHardware) HardwareState() HardwareState { return f.state }
 
+func TestStorageRule(t *testing.T) {
+	hw := &fakeHardware{}
+	now := t0
+	e := &Engine{
+		Rules:  []config.Alert{{ID: "raid", Label: "An array is degraded", Kind: config.AlertStorage}},
+		System: &fakeSystem{snap: snapshot()}, Hardware: hw, Log: quiet(), Now: func() time.Time { return now },
+	}
+	var told []Change
+	e.Notify = func(c Change) { told = append(told, c) }
+	check := func() []Status { now = now.Add(15 * time.Second); e.Check(context.Background()); return e.Current() }
+	// A machine with no arrays has none degraded.
+	if s := check(); s[0].NoData || s[0].State != StateOK {
+		t.Errorf("no arrays: %+v", s[0])
+	}
+	hw.state = HardwareState{UnhealthyArrays: []string{"md1", "tank"}}
+	if s := check(); s[0].State != StateFiring {
+		t.Errorf("degraded: %+v", s[0])
+	}
+	if len(told) != 1 || !told[0].Fired || told[0].Subject != "md1, tank" {
+		t.Errorf("told %+v", told)
+	}
+	// Repaired: it resolves once that has held for a minute.
+	hw.state = HardwareState{}
+	var s []Status
+	for i := 0; i < 6; i++ {
+		s = check()
+	}
+	if s[0].State != StateOK || len(told) != 2 || told[1].Fired {
+		t.Errorf("repaired: %+v, told %+v", s[0], told)
+	}
+}
+
 func TestHardwareRules(t *testing.T) {
 	hw := &fakeHardware{}
 	now := t0
