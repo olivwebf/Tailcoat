@@ -9,7 +9,8 @@
 #
 # The page is served at https://<this machine's Tailscale name>:7443, on
 # the machine's Tailscale address only, to devices on your tailnet. Every
-# device on the tailnet can open it and can run every action listed below.
+# device on the tailnet can open it and can run every action listed below,
+# unless [access] says otherwise.
 # Without a config file it shows nothing but system statistics. A misspelled
 # or unknown setting is an error.
 #
@@ -19,6 +20,21 @@
 # The port the page is served on. It must be 1024 or above. There is no
 # setting for the address: the agent listens on Tailscale and nowhere else.
 port = 7443
+
+# Who may use the page. Without this section, every device on your tailnet
+# can see everything that is enabled and run every action. Each list names
+# Tailscale accounts. A tagged device, such as another server, belongs to no
+# account and is never on a list.
+#
+#   view     if set, only devices of these accounts can open the page.
+#            Everyone else is refused before anything is shown.
+#   actions  if set, only these accounts can run an action, or add one from
+#            the page. Everyone else who can open the page sees the actions,
+#            and can still cancel a reboot or shutdown that is waiting.
+#
+# [access]
+# view = ["you@example.com", "partner@example.com"]
+# actions = ["you@example.com"]
 
 [services]
 # Units whose state the page may show.

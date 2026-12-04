@@ -151,6 +151,12 @@ func checkConfig(opts options, log *slog.Logger) int {
 			fmt.Fprintln(os.Stderr, "warning: the settings changed from the page cannot be used and are being ignored: "+cfg.EditsProblem)
 		}
 	}
+	if n := len(cfg.Access.View); n > 0 {
+		fmt.Printf("only devices of %d login(s) may open the page\n", n)
+	}
+	if n := len(cfg.Access.Actions); n > 0 {
+		fmt.Printf("only devices of %d login(s) may run actions\n", n)
+	}
 	if cfg.Notifications.Enabled {
 		who := "any device on the tailnet"
 		if n := len(cfg.Notifications.Logins); n > 0 {
@@ -521,7 +527,19 @@ func run(cfg config.Config, opts options, log *slog.Logger) error {
 			"alerts", len(cfg.Edits.Alerts), "logs", len(cfg.Edits.Logs), "may_add_actions", cfg.PageEdits.Actions, "actions", len(cfg.Edits.Actions))
 	}
 
+	if len(cfg.Access.Actions) > 0 {
+		src.MayRun = cfg.Access.MayAct
+	}
 	page := web.Handler(api.Limit(api.NewHandler(src, log)))
+	// The config may name the accounts that can open the page at all.
+	// Everyone else is turned away before anything is served, the page's
+	// own files included.
+	if len(cfg.Access.View) > 0 {
+		page = api.Access(cfg.Access.MayView, log, page)
+	}
+	if len(cfg.Access.View) > 0 || len(cfg.Access.Actions) > 0 {
+		log.Info("access is limited to the accounts the config names", "view", len(cfg.Access.View), "actions", len(cfg.Access.Actions))
+	}
 	err := serveTailnet(ctx, tailnet.NewClient(opts.tailscaled), opts.iface, cfg.Web.WebPort(), page, log)
 	if err == nil && startOver.Load() {
 		return errStartOver

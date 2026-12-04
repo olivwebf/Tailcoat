@@ -12,6 +12,9 @@ change the config file or the page's API.
   the browser maker's push service, encrypted for that browser; there is no
   account and no other app. Off by default: it is the one thing that makes
   the agent connect to the internet for you.
+- `[access]` in the config can name the Tailscale accounts that may open the
+  page, and those that may run actions. Without it, every device on the
+  tailnet can do both, as before.
 - The page has PNG icons, for a phone's Home Screen and for notifications.
 
 ## 0.1.0 - 2026-12-04

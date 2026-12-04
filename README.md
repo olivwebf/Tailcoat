@@ -96,8 +96,10 @@ On a phone, the same page:
 **The tailnet is the lock.** Any device Tailscale identifies as a member of
 your tailnet can open the page, read everything you have enabled and press
 every button you have configured. There are no Tailcoat accounts. If your
-tailnet holds anything but your own devices, restrict TCP port 7443 on this
-machine with your tailnet's
+tailnet holds anything but your own devices, narrow that: name the Tailscale
+accounts that may open the page, and those that may run actions, under
+`[access]` in the config, or restrict TCP port 7443 on this machine with
+your tailnet's
 [access controls](https://tailscale.com/docs/features/access-control).
 
 What Tailcoat enforces whoever is asking:
@@ -113,8 +115,9 @@ What Tailcoat enforces whoever is asking:
   not trust the agent.
 - **An audit log** of every action run or refused, with the Tailscale login
   and device it came from, which the agent cannot alter.
-- **Optional, and off by default:** a password for command actions, and
-  changing settings from the page.
+- **Optional, and off by default:** a password for command actions, lists of
+  the accounts that may view and that may run actions, changing settings
+  from the page, and notifications.
 
 Read the full [security model](docs/security.md) before enabling actions,
 and [SECURITY.md](SECURITY.md) to report a problem.

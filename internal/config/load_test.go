@@ -124,7 +124,7 @@ func TestExampleFilesCommentedEntriesAreValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	setting := regexp.MustCompile(`^# (\[\[[a-z]+\]\]|[a-z_]+ = .+)$`)
+	setting := regexp.MustCompile(`^# (\[\[[a-z]+\]\]|\[[a-z_]+\]|[a-z_]+ = .+)$`)
 	var lines []string
 	enabled := 0
 	for _, line := range strings.Split(string(data), "\n") {
@@ -137,6 +137,9 @@ func TestExampleFilesCommentedEntriesAreValid(t *testing.T) {
 	cfg, err := Parse([]byte(strings.Join(lines, "\n")))
 	if err != nil {
 		t.Fatalf("the example config with its commented entries enabled does not load: %v", err)
+	}
+	if !cfg.Access.MayAct("you@example.com") || cfg.Access.MayAct("partner@example.com") || !cfg.Access.MayView("partner@example.com") || cfg.Access.MayView("") {
+		t.Errorf("the example's [access] = %+v", cfg.Access)
 	}
 	if enabled == 0 || len(cfg.Alerts) == 0 || len(cfg.Actions) < 2 {
 		t.Errorf("enabled %d lines; got %d alerts, %d actions", enabled, len(cfg.Alerts), len(cfg.Actions))

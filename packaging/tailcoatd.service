@@ -24,8 +24,9 @@
 #   sudo -u tailcoat tailcoat check             # says what is missing, and the address
 #
 # Every device on your tailnet can open the page and run the actions the
-# config lists. To narrow that, allow port 7443 on this machine only from
-# your own devices in the tailnet's access rules.
+# config lists. To narrow that, name accounts under [access] in the config,
+# or allow port 7443 on this machine only from your own devices in the
+# tailnet's access rules.
 #
 # The config is readable by root and the agent, not by every user: it says
 # what each command action runs, which the page is never told.

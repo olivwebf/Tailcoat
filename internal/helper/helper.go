@@ -333,8 +333,9 @@ func findAction(list []config.Action, id string) (config.Action, bool) {
 // The helper has no way of its own to know who asked. Whoever can reach the
 // agent's account can ask for any action the config allows, and the helper
 // will carry it out within the limits below. What it decides from is the
-// config alone: which actions exist, what each does, and the checks on a
-// command that runs as root. Who asked is recorded as the agent said.
+// config alone: which actions exist, what each does, the checks on a
+// command that runs as root, and which accounts may run actions at all.
+// Who asked is recorded, and held to that list, as the agent said.
 func (h *Helper) run(ctx context.Context, req Request) Response {
 	now := h.opts.Now()
 	entry := Entry{Time: now, Event: "run"}
@@ -356,6 +357,13 @@ func (h *Helper) run(ctx context.Context, req Request) Response {
 		return deny(refuse(CodeNotFound, "no such action", "unknown action"))
 	}
 	entry.ActionID = action.ID
+	// The config may name the accounts that run actions. Who asked is as
+	// the agent said: this holds against a device that is not on the
+	// list, not against an agent that has been taken over, which the
+	// config's own list of actions is the limit for.
+	if !cfg.Access.MayAct(req.Who.Login) {
+		return deny(refuse(CodeForbidden, "this account may not run actions on this server", "account may not run actions"))
+	}
 	// An action added from the page was added with the server's password.
 	// If the password has since been cleared, nothing stands behind it
 	// any more, and it waits until one is set again.

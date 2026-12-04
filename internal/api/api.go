@@ -43,6 +43,10 @@ type Sources struct {
 	// configured.
 	Actions []actions.Info
 	Helper  ActionRunner
+	// MayRun reports whether a Tailscale account may run actions. Nil
+	// means every account may. The helper decides; this is for telling
+	// the page.
+	MayRun func(login string) bool
 	// Containers is true when the config lets the page list containers.
 	// The list comes through Helper.
 	Containers bool
@@ -126,7 +130,7 @@ func NewHandler(src Sources, log *slog.Logger) http.Handler {
 	}
 	if len(src.Actions) > 0 && src.Helper != nil {
 		capabilities = append(capabilities, "actions")
-		registerActions(mux, src.Actions, src.Helper, log)
+		registerActions(mux, src.Actions, src.Helper, src.MayRun, log)
 	}
 	if src.Containers && src.Helper != nil {
 		capabilities = append(capabilities, "containers")

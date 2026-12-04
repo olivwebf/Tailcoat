@@ -30,7 +30,8 @@ The [security model](docs/security.md) is the full description. In short, these 
 - **Doing more than the config allows.** A device on the tailnet running
   something that is not a configured action, reading a file or a log that is
   not listed, passing a command, a path or an argument of its own, or
-  changing a setting when `[page_edits]` does not let it.
+  changing a setting when `[page_edits]` does not let it. An account that
+  `[access]` does not name opening the page or running an action.
 - **Using notifications to reach somewhere else.** A device subscribing with
   an address that makes the agent connect to this machine, the local network,
   the tailnet, or any host that is not a browser's push service; or anyone
@@ -53,9 +54,10 @@ The [security model](docs/security.md) is the full description. In short, these 
 
 These are by design, and are not vulnerabilities:
 
-- **Any device on your tailnet can use everything you have enabled.** There
-  are no accounts. Use your tailnet's access controls to decide which devices
-  reach port 7443.
+- **Unless you narrow it, any device on your tailnet can use everything you
+  have enabled.** Tailcoat has no accounts of its own. Name the Tailscale
+  accounts that may view or act under `[access]`, or use your tailnet's
+  access controls to decide which devices reach port 7443.
 - **A device on the tailnet can be a nuisance.** It can use up the five wrong
   password guesses and lock commands out for a few minutes, use up the
   action or settings rate limits for everyone, or run a configured action
