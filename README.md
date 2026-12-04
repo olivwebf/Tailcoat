@@ -143,6 +143,26 @@ Automating the install with an AI coding agent? Point it at
 
 These steps assume Debian or Ubuntu. Run them on the server.
 
+**The short way: the Debian package.** It does steps 1 and 2 and puts the
+unit files in place, and starts nothing. Download it, check it, install it:
+
+```sh
+arch=$(dpkg --print-architecture)        # amd64 or arm64
+ver=0.2.0                                # the release you want
+curl -fLO https://github.com/olivwebf/Tailcoat/releases/download/v$ver/tailcoat_${ver}_$arch.deb
+curl -fLO https://github.com/olivwebf/Tailcoat/releases/download/v$ver/SHA256SUMS
+sha256sum --check --ignore-missing SHA256SUMS         # must say: OK
+sudo apt install ./tailcoat_${ver}_$arch.deb
+```
+
+Then edit `/etc/tailcoat/tailcoat.toml` as in step 2, do
+[step 3](#3-allow-the-agent-to-fetch-the-certificate), and in step 4 run
+only the `systemctl enable --now` line. The package's programs are in
+`/usr/bin`; the example config and the cron drop-in are in
+`/usr/share/tailcoat`. The package is not in any apt repository: to upgrade,
+install a newer one the same way, and services that are running are
+restarted with it.
+
 ### 1. Get the programs
 
 Either download a release, or build from source. Both leave you in a
@@ -330,7 +350,14 @@ sudo systemctl restart tailcoat-helper tailcoatd
 ```
 
 If a release changes the unit files, the changelog says so; install them
-again as in step 4.
+again as in step 4. With the Debian package, installing the newer package
+is the whole upgrade.
+
+Moving from an install made by hand to the package: install the package,
+then remove the three programs from `/usr/local/bin` and the two unit files
+from `/etc/systemd/system`, and run `sudo systemctl daemon-reload && sudo
+systemctl restart tailcoat-helper tailcoatd`. Until then the files installed
+by hand are the ones in use, and the package says so when it is installed.
 
 Uninstall:
 
@@ -342,6 +369,10 @@ sudo rm /usr/local/bin/tailcoatd /usr/local/bin/tailcoat /usr/local/bin/tailcoat
 sudo rm -r /etc/tailcoat /var/lib/tailcoat /var/log/tailcoat
 sudo userdel tailcoat
 ```
+
+If you installed the Debian package, `sudo apt purge tailcoat` does all of
+that; `sudo apt remove tailcoat` keeps the config, the history and the audit
+log.
 
 Then remove the `TS_PERMIT_CERT_UID=tailcoat` line from
 `/etc/default/tailscaled` and restart `tailscaled`.

@@ -22,6 +22,9 @@ change the config file or the page's API.
   devices. A new alert kind, `storage.degraded`, fires when one has lost a
   device or failed. Read from `/sys` and `/proc` by the agent; nothing is
   run and nothing needs root.
+- A Debian package for amd64 and arm64 is published with each release. It
+  installs the programs and unit files, creates the `tailcoat` user and a
+  config file if there is none, and starts nothing.
 - The page has PNG icons, for a phone's Home Screen and for notifications.
 
 ## 0.1.0 - 2026-12-04

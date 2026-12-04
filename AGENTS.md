@@ -104,7 +104,11 @@ Do not continue if `make check` fails.
 If the owner would rather not build, a release archive holds the same three
 programs and `packaging/`: see "Get the programs" in README.md, check the
 archive against `SHA256SUMS`, install the programs from it with `install -m
-0755`, and skip `sudo make install` in step 2.
+0755`, and skip `sudo make install` in step 2. The Debian package (see
+README.md) is the other way: it also creates the user and installs the unit
+files, and it puts the example file at `/etc/tailcoat/tailcoat.toml` if
+there is no config. Replace that file as step 2 says before starting
+anything.
 
 ## Step 2: Install programs, user and config
 

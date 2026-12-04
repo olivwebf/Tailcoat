@@ -1,0 +1,62 @@
+#!/bin/sh
+# Runs after the package's files are in place.
+set -e
+
+running_systemd() { [ -d /run/systemd/system ]; }
+
+if [ "$1" = configure ]; then
+	if ! getent passwd tailcoat > /dev/null; then
+		adduser --system --group --no-create-home --home /nonexistent --shell /usr/sbin/nologin --quiet tailcoat
+	fi
+
+	# The config says what each command action runs, so it is for root
+	# and the agent only. One that is already there is left alone.
+	install -d -m 0755 /etc/tailcoat
+	fresh_config=no
+	if [ ! -e /etc/tailcoat/tailcoat.toml ]; then
+		install -m 0640 -o root -g tailcoat /usr/share/tailcoat/tailcoat.example.toml /etc/tailcoat/tailcoat.toml
+		fresh_config=yes
+	fi
+
+	if running_systemd; then
+		systemctl daemon-reload || true
+	fi
+
+	# An install made by hand, as the README describes, takes precedence
+	# over this package's units: say so, since nothing else will.
+	by_hand=no
+	for f in /etc/systemd/system/tailcoatd.service /etc/systemd/system/tailcoat-helper.service \
+		/usr/local/bin/tailcoatd /usr/local/bin/tailcoat /usr/local/bin/tailcoat-helper; do
+		if [ -e "$f" ]; then
+			by_hand=yes
+			echo "tailcoat: $f is from an install made by hand and is used instead of this package's."
+		fi
+	done
+	if [ "$by_hand" = yes ]; then
+		echo "tailcoat: to use the package's programs, remove those files, then run:"
+		echo "tailcoat:   sudo systemctl daemon-reload && sudo systemctl restart tailcoat-helper tailcoatd"
+	fi
+
+	if [ -n "$2" ]; then
+		# An upgrade: services that are running carry on with the new
+		# programs. Ones that are stopped stay stopped.
+		if running_systemd; then
+			systemctl try-restart tailcoat-helper.service tailcoatd.service || true
+		fi
+	else
+		# A first install starts nothing: the config names this
+		# server's units and logs, and the certificate step changes
+		# Tailscale's settings. Both are the owner's to do.
+		echo "tailcoat: installed, and not started. What remains:"
+		if [ "$fresh_config" = yes ]; then
+			echo "tailcoat:   1. Edit /etc/tailcoat/tailcoat.toml to match this server, then: sudo tailcoatd -check-config"
+		else
+			echo "tailcoat:   1. Check the config that was already here: sudo tailcoatd -check-config"
+		fi
+		echo "tailcoat:   2. Let the agent fetch the certificate: step 3 of the README's Installation,"
+		echo "tailcoat:      https://github.com/olivwebf/Tailcoat#3-allow-the-agent-to-fetch-the-certificate"
+		echo "tailcoat:   3. sudo systemctl enable --now tailcoat-helper tailcoatd"
+		echo "tailcoat:   4. sudo -u tailcoat tailcoat check"
+	fi
+fi
+exit 0
