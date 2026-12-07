@@ -134,3 +134,88 @@ func TestHistoryAbsentWhenNotKept(t *testing.T) {
 		t.Errorf("status = %d", rec.Code)
 	}
 }
+
+func TestForgetADiskThatIsGone(t *testing.T) {
+	store := recordedStore()
+	// "/" is mounted in goodSystem; "/srv/data" is recorded and gone.
+	store.Record(time.Now(), []history.Sample{{Key: history.Key{Metric: history.MetricDisk, Label: "/"}, Value: 1e9}})
+	may := func(login string) bool { return login == "you@example.com" }
+	h := NewHandler(Sources{System: goodSystem(), History: store, HistoryMayForget: may}, quietLogger())
+	gone, mounted := history.DiskID("/srv/data"), history.DiskID("/")
+
+	labels := func(login string) (map[string]string, bool) {
+		var got HistoryResponse
+		json.Unmarshal(doFresh(t, h, login, "GET", "/v1/history?range=hour", "").Body.Bytes(), &got)
+		out := map[string]string{}
+		for _, s := range got.Series {
+			if (s.Metric == history.MetricDisk) != (s.ID != "") {
+				t.Errorf("%s %q has id %q", s.Metric, s.Label, s.ID)
+			}
+			if s.ID != "" {
+				out[s.Label] = s.ID
+			}
+		}
+		return out, got.MayForget
+	}
+	if l, may := labels("you@example.com"); !may || l["/srv/data"] != gone || l["/"] != mounted {
+		t.Fatalf("before: %v %v", l, may)
+	}
+	if _, may := labels("alice@example.com"); may {
+		t.Error("an account that may not change settings is told it may forget")
+	}
+
+	post := func(login, id string) int {
+		return doFresh(t, h, login, "POST", "/v1/history/disks/"+id+"/forget", "").Code
+	}
+	// Who may not, may not; and nothing is removed.
+	if code := post("alice@example.com", gone); code != http.StatusForbidden {
+		t.Errorf("another account: %d", code)
+	}
+	// A disk that is mounted keeps its history.
+	if code := post("you@example.com", mounted); code != http.StatusConflict {
+		t.Errorf("a mounted disk: %d", code)
+	}
+	// The address takes an id and nothing else: not a mount point, not a path.
+	for _, bad := range []string{"%2Fsrv%2Fdata", "srv", "..", strings.Repeat("a", 17), strings.ToUpper(gone), "0000000000000000", gone + "%00"} {
+		if code := post("you@example.com", bad); code != http.StatusNotFound && code != http.StatusBadRequest {
+			t.Errorf("id %q: %d", bad, code)
+		}
+	}
+	if l, _ := labels("you@example.com"); len(l) != 2 {
+		t.Fatalf("something was removed by a refused request: %v", l)
+	}
+
+	if code := post("you@example.com", gone); code != http.StatusNoContent {
+		t.Fatalf("forgetting: %d", code)
+	}
+	for _, r := range history.Ranges {
+		res, _ := store.Query(r.Name, time.Now())
+		for _, s := range res.Series {
+			if s.Key.Label == "/srv/data" {
+				t.Errorf("%s still holds the disk", r.Name)
+			}
+		}
+		if len(res.Series) != 2 {
+			t.Errorf("%s: %d series left, want the CPU and /", r.Name, len(res.Series))
+		}
+	}
+	if code := post("you@example.com", gone); code != http.StatusNotFound {
+		t.Errorf("forgetting it twice: %d", code)
+	}
+}
+
+func TestNobodyForgetsUnlessThePageMayChangeThings(t *testing.T) {
+	store := recordedStore()
+	h := NewHandler(Sources{System: goodSystem(), History: store}, quietLogger())
+	var got HistoryResponse
+	json.Unmarshal(doFresh(t, h, "you@example.com", "GET", "/v1/history?range=hour", "").Body.Bytes(), &got)
+	if got.MayForget {
+		t.Error("may_forget is true with page edits off")
+	}
+	if code := doFresh(t, h, "you@example.com", "POST", "/v1/history/disks/"+history.DiskID("/srv/data")+"/forget", "").Code; code != http.StatusForbidden {
+		t.Errorf("status %d", code)
+	}
+	if res, _ := store.Query("hour", time.Now()); len(res.Series) != 2 {
+		t.Error("the disk was forgotten")
+	}
+}
