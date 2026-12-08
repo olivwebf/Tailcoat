@@ -1375,16 +1375,23 @@ function drawSecurity(view) {
     const fw = r.firewall || { kind: 'unknown' };
     const fl = r.failed_logins;
     const ports = r.listening || [];
-    // Where each port can be reached from. A firewall may block any but
-    // the last.
-    const reach = (p) => ({
-      all: ['every network', 'warn'],
-      network: ['network' + (p.interface ? ' (' + p.interface + ')' : ''), 'warn'],
-      link: ['local link only' + (p.interface ? ' (' + p.interface + ')' : ''), ''],
-      tailnet: ['tailnet', ''],
-      containers: ['containers on this machine', ''],
-      local: ['this machine only', 'ok'],
-    }[p.reach] || (p.exposed ? ['reachable', 'warn'] : ['this machine only', 'ok']));
+    // The address each port listens on, in plain words. It says where a
+    // connection has to arrive, not who can get that far: a firewall here
+    // or a router in front may stop it. Only loopback settles the matter.
+    // So it is marked as a warning only while nothing better is known; once
+    // ufw's rules are read, what they let in carries the warning instead.
+    const listens = (p) => {
+      const on = p.interface ? ' (' + p.interface + ')' : '';
+      const [text, tone] = {
+        all: ['every address', 'warn'],
+        network: ['a network address' + on, 'warn'],
+        link: ['a link-local address' + on, ''],
+        tailnet: ['the tailnet address', ''],
+        containers: ['an address for containers', ''],
+        local: ['this machine only', 'ok'],
+      }[p.reach] || (p.exposed ? ['an address other machines can use', 'warn'] : ['this machine only', 'ok']);
+      return [text, tone === 'warn' && rulesKnown ? '' : tone];
+    };
     const services = ports.filter((p) => !p.outgoing);
     const outgoing = ports.filter((p) => p.outgoing);
     const rulesKnown = !!r.firewall_rules_known;
@@ -1405,9 +1412,9 @@ function drawSecurity(view) {
     const open = rulesKnown ? services.filter((p) => anyone(p.firewall)) : services.filter((p) => p.reach === 'all' || p.reach === 'network');
     const limited = rulesKnown ? services.filter((p) => !anyone(p.firewall) && p.firewall && p.firewall.from.some((s) => s.source)).length : 0;
     const portTable = (list) => h('div', { class: 'card table-wrap' }, h('table', {},
-      h('thead', {}, h('tr', {}, ['Port', 'Address', 'Owner', 'Reachable from', rulesKnown ? 'Firewall lets in' : null].filter(Boolean).map((t) => h('th', {}, t)))),
+      h('thead', {}, h('tr', {}, ['Port', 'Address', 'Owner', 'Listens on', rulesKnown ? 'Firewall lets in' : null].filter(Boolean).map((t) => h('th', {}, t)))),
       h('tbody', {}, list.map((p) => h('tr', {}, h('td', { class: 'mono' }, p.port + '/' + p.proto), h('td', { class: 'mono brk' }, p.address),
-        h('td', { class: 'brk' }, p.user || ''), h('td', {}, pill(...reach(p))), rulesKnown ? h('td', {}, pill(...lets(p))) : null)))));
+        h('td', { class: 'brk' }, p.user || ''), h('td', {}, pill(...listens(p))), rulesKnown ? h('td', {}, pill(...lets(p))) : null)))));
     const everywhere = (range) => range === '0.0.0.0/0' || range === '::/0';
     const ruleFrom = (x) => [everywhere(x.src) ? (x.interface ? '' : 'anywhere') : x.src, x.interface ? iface(x.interface) : ''].filter(Boolean).join(' ');
     const rules = r.firewall_rules || [];
@@ -1427,19 +1434,20 @@ function drawSecurity(view) {
         h('div', { class: 'card' }, h('div', { class: 'label' }, 'Failed logins, last day'),
           h('div', { class: 'big' }, r.failed_logins_known && fl ? num(fl.last_24h) + (fl.more ? '+' : '') : '?'),
           h('div', { class: 'muted small' }, r.failed_logins_known ? 'from ' + plural(fl.top_hosts.length, 'top address', 'top addresses') : 'Cannot tell')),
-        h('div', { class: 'card' }, h('div', { class: 'label' }, rulesKnown ? 'Open to anyone' : 'Open to the network'),
+        h('div', { class: 'card' }, h('div', { class: 'label' }, rulesKnown ? 'Open to anyone' : 'Listening on the network'),
           h('div', { class: 'big' }, r.listening_known ? String(open.length) : '?'),
           h('div', { class: 'muted small' }, rulesKnown ? 'ports the firewall lets anyone reach' + (limited ? ', and ' + limited + ' only from some addresses' : '')
-            : 'ports every network or a local network can reach'))),
+            : 'ports on an address other machines can use; a firewall may still block them'))),
       h('div', { class: 'section' }),
       section('Logged in now', null, r.logged_in_known ? sessions(r.logged_in || []) : unknown('who is logged in')),
       section('Recent logins', null, r.recent_logins_known ? sessions(r.recent_logins || []) : unknown('the recent logins')),
       section('Listening ports', null, r.listening_known ? [
-        r.listening_truncated ? note('This list is cut short. Ports open to the network are listed first.', 'warn') : null,
+        r.listening_truncated ? note('This list is cut short. Ports that listen on the network are listed first.', 'warn') : null,
         portTable(services),
-        rulesKnown ? h('p', { class: 'muted small' }, 'From ufw\'s rules. Rules set another way, with nftables or iptables directly, are not seen. ' +
+        rulesKnown ? h('p', { class: 'muted small' }, '"Listens on" is the address a program accepts connections on. Who gets through to it is under "Firewall lets in", from ufw\'s rules. ' +
+          'Rules set another way, with nftables or iptables directly, are not seen, and neither is a router in front of this machine, which decides what the internet can reach. ' +
           (r.published_known ? '' : 'Docker was not asked which ports it publishes: ufw does not apply to those.'))
-          : h('p', { class: 'muted small' }, 'A firewall may still block a port that a network can reach.'),
+          : h('p', { class: 'muted small' }, 'This is the address each program accepts connections on, not who can get through: a firewall here, or a router in front of this machine, may still block it.'),
         ruleList,
         outgoing.length ? h('details', { class: 'outgoing' },
           h('summary', {}, plural(outgoing.length, 'outgoing UDP socket') + ', not listed above'),
