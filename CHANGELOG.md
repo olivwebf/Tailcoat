@@ -6,6 +6,14 @@ change the config file or the page's API.
 
 ## Unreleased
 
+- The Security page no longer says a listening port is "reachable from
+  every network". That column described the address a program listens on,
+  not who can get through, and read as if SSH were open to the internet on
+  a server whose firewall lets in only the tailnet. It is now "Listens on",
+  with values such as "every address", and it is marked as a warning only
+  when ufw's rules could not be read; otherwise "Firewall lets in" carries
+  the warning. The line under the table says which column answers what,
+  and that a router in front of the machine is not seen.
 - The History page offers a Remove button on the chart of a disk that is no
   longer mounted, to clear it from every range at once. Without it such a
   disk stays until its readings age out, up to a month. Only where
